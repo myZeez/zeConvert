@@ -18,6 +18,7 @@ const docLabel = $('#doc-file-label');
 const docOutput = $('#doc-output');
 const docQuality = $('#doc-quality');
 const docButton = $('#process-doc');
+const docDropHint = $('#doc-drop-hint');
 
 let currentJobId = null;
 let pollTimer = null;
@@ -123,42 +124,108 @@ function setButtonLabel(button, text) {
   target.textContent = text;
 }
 
-const converterTabsRoot = $('#converter-tabs');
-const tabButtons = Array.from(document.querySelectorAll('.mode-tab[role="tab"]'));
-const tabPanels = new Map([
+// --- 3-Card Feature Switcher (Native Radio Choice Cards + hidden="until-found") ---
+const converterHub = $('#converter-tabs');
+const modeRadios = Array.from(document.querySelectorAll('input[name="converter-mode"]'));
+const workspacePanels = new Map([
   ['media', $('#panel-media')],
   ['image', $('#panel-image')],
   ['document', $('#panel-doc')],
 ]);
 
-function selectConverterTab(tabName, { focus = false } = {}) {
-  const selectedBtn = tabButtons.find((btn) => btn.dataset.tab === tabName);
-  if (!selectedBtn) return;
-
-  for (const btn of tabButtons) {
-    const isSel = btn === selectedBtn;
-    btn.setAttribute('aria-selected', String(isSel));
-    btn.toggleAttribute('focusgroupstart', isSel);
-    btn.tabIndex = isSel ? 0 : -1;
-    const panel = tabPanels.get(btn.dataset.tab);
+function selectConverterMode(modeName) {
+  for (const radio of modeRadios) {
+    const isSel = radio.value === modeName;
+    radio.checked = isSel;
+    const panel = workspacePanels.get(radio.value);
     if (panel) {
       if (isSel) panel.removeAttribute('hidden');
       else panel.setAttribute('hidden', 'until-found');
     }
   }
-
-  try {
-    selectedBtn.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' });
-  } catch {
-    selectedBtn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }
-  if (focus) selectedBtn.focus();
 }
 
-(function initConverterTabs() {
-  if (!converterTabsRoot || !tabButtons.length) return;
-  const defaultImgOut = converterTabsRoot.dataset.defaultImgOut;
-  const defaultDocOut = converterTabsRoot.dataset.defaultDocOut;
+// --- Video & Music Sub-mode (Link vs Local File) ---
+const mediaLinkPane = $('#media-link-Pane');
+const mediaFilePane = $('#media-file-Pane');
+const mediaSrcLinkBtn = $('#media-src-link');
+const mediaSrcFileBtn = $('#media-src-file');
+
+function setMediaSubmode(submode, { triggerPicker = false } = {}) {
+  const isFile = submode === 'file';
+  mediaLinkPane?.classList.toggle('hidden', isFile);
+  mediaFilePane?.classList.toggle('hidden', !isFile);
+  mediaSrcLinkBtn?.classList.toggle('is-active', !isFile);
+  mediaSrcFileBtn?.classList.toggle('is-active', isFile);
+  mediaSrcLinkBtn?.setAttribute('aria-pressed', String(!isFile));
+  mediaSrcFileBtn?.setAttribute('aria-pressed', String(isFile));
+  if (isFile && triggerPicker && fileInput) {
+    window.setTimeout(() => fileInput.click(), 80);
+  } else if (!isFile && input) {
+    input.focus();
+  }
+}
+
+mediaSrcLinkBtn?.addEventListener('click', () => setMediaSubmode('link'));
+mediaSrcFileBtn?.addEventListener('click', () => setMediaSubmode('file'));
+$('#omni-upload-btn')?.addEventListener('click', () => setMediaSubmode('file', { triggerPicker: true }));
+
+// Allow dropping a local video/audio file directly onto the media omnibox even when in Link sub-mode
+const mediaOmnibox = $('#omnibox');
+mediaOmnibox?.addEventListener('dragover', (event) => {
+  if (event.dataTransfer?.types?.includes('Files')) {
+    event.preventDefault();
+  }
+});
+mediaOmnibox?.addEventListener('drop', (event) => {
+  const dropped = event.dataTransfer?.files?.[0];
+  if (dropped) {
+    event.preventDefault();
+    setMediaSubmode('file');
+    setSelectedFile(dropped);
+  }
+});
+
+// --- Preset Pills Synchronization ---
+const imgPresetBtns = Array.from(document.querySelectorAll('[data-img-preset]'));
+const docPresetBtns = Array.from(document.querySelectorAll('[data-doc-preset]'));
+
+const DOC_HINTS = {
+  docx: 'Unggah berkas .pdf (hingga 200 halaman) untuk diubah menjadi Word (.docx)',
+  pdf: 'Unggah berkas Word (.docx), .txt, atau .md untuk disimpan menjadi PDF A4',
+  png: 'Unggah berkas .pdf untuk dirender menjadi gambar PNG tajam (atau .zip jika multi-halaman)',
+  jpg: 'Unggah berkas .pdf untuk dirender menjadi gambar JPG ringkas (atau .zip jika multi-halaman)',
+  webp: 'Unggah berkas .pdf untuk dirender menjadi gambar WebP hemat ukuran',
+  txt: 'Unggah berkas .pdf atau .docx untuk mengekstrak seluruh isi teksnya (.txt)',
+};
+
+function syncImgPresetPills() {
+  if (!imageOutput) return;
+  const active = imageOutput.value;
+  for (const btn of imgPresetBtns) {
+    const match = btn.dataset.imgPreset === active;
+    btn.classList.toggle('is-active', match);
+    btn.setAttribute('aria-pressed', String(match));
+  }
+}
+
+function syncDocPresetPills() {
+  if (!docOutput) return;
+  const active = docOutput.value;
+  for (const btn of docPresetBtns) {
+    const match = btn.dataset.docPreset === active;
+    btn.classList.toggle('is-active', match);
+    btn.setAttribute('aria-pressed', String(match));
+  }
+  if (docDropHint && !selectedDocFile && DOC_HINTS[active]) {
+    docDropHint.textContent = DOC_HINTS[active];
+  }
+}
+
+(function initConverterHub() {
+  if (!converterHub) return;
+  const defaultImgOut = converterHub.dataset.defaultImgOut;
+  const defaultDocOut = converterHub.dataset.defaultDocOut;
   if (defaultImgOut && imageOutput && imageOutput.querySelector(`option[value="${defaultImgOut}"]`)) {
     imageOutput.value = defaultImgOut;
   }
@@ -166,46 +233,40 @@ function selectConverterTab(tabName, { focus = false } = {}) {
     docOutput.value = defaultDocOut;
   }
 
-  for (const btn of tabButtons) {
-    btn.addEventListener('click', () => selectConverterTab(btn.dataset.tab));
-  }
-
-  // Fallback roving arrow-key navigation when native focusgroup is unavailable
-  if (!Object.hasOwn(HTMLElement.prototype, 'focusGroup')) {
-    const tablist = converterTabsRoot.querySelector('[role="tablist"]');
-    tablist?.addEventListener('keydown', (event) => {
-      const idx = tabButtons.indexOf(document.activeElement);
-      if (idx === -1) return;
-      let nextIdx = -1;
-      if (event.key === 'ArrowRight') nextIdx = (idx + 1) % tabButtons.length;
-      else if (event.key === 'ArrowLeft') nextIdx = (idx - 1 + tabButtons.length) % tabButtons.length;
-      else if (event.key === 'Home') nextIdx = 0;
-      else if (event.key === 'End') nextIdx = tabButtons.length - 1;
-      if (nextIdx !== -1) {
-        event.preventDefault();
-        selectConverterTab(tabButtons[nextIdx].dataset.tab, { focus: true });
-      }
+  for (const radio of modeRadios) {
+    radio.addEventListener('change', () => {
+      if (radio.checked) selectConverterMode(radio.value);
     });
   }
 
-  for (const [name, panel] of tabPanels.entries()) {
-    panel?.addEventListener('beforematch', () => selectConverterTab(name));
+  for (const [name, panel] of workspacePanels.entries()) {
+    panel?.addEventListener('beforematch', () => selectConverterMode(name));
   }
 
-  document.querySelectorAll('[data-switch-tab]').forEach((chip) => {
-    chip.addEventListener('click', () => {
-      const targetTab = chip.dataset.switchTab;
-      if (chip.dataset.docOut && docOutput) {
-        docOutput.value = chip.dataset.docOut;
-        updateDocButtonLabel();
-      }
-      if (chip.dataset.imgOut && imageOutput) {
-        imageOutput.value = chip.dataset.imgOut;
-        updateImageButtonLabel();
-      }
-      selectConverterTab(targetTab, { focus: true });
+  for (const btn of imgPresetBtns) {
+    btn.addEventListener('click', () => {
+      if (!imageOutput) return;
+      imageOutput.value = btn.dataset.imgPreset;
+      updateImageButtonLabel();
     });
-  });
+  }
+
+  for (const btn of docPresetBtns) {
+    btn.addEventListener('click', () => {
+      if (!docOutput) return;
+      const target = btn.dataset.docPreset;
+      const opt = docOutput.querySelector(`option[value="${target}"]`);
+      if (opt && opt.disabled) {
+        // Reset current doc selection if user switches to an incompatible preset mode
+        selectedDocFile = null;
+        docButton.disabled = true;
+        docLabel.textContent = 'Pilih atau jatuhkan file PDF, Word (.docx), atau TXT';
+        Array.from(docOutput.options).forEach((o) => { o.disabled = false; o.hidden = false; });
+      }
+      docOutput.value = target;
+      updateDocButtonLabel();
+    });
+  }
 }());
 
 function syncPasteButton() {
@@ -267,20 +328,6 @@ if (pasteButton) {
     }
   });
 }
-
-function openUploadSection(triggerPicker = false) {
-  selectConverterTab('media');
-  const details = $('#upload-details');
-  if (!details) return;
-  details.open = true;
-  details.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  if (triggerPicker && fileInput) {
-    window.setTimeout(() => fileInput.click(), 180);
-  }
-}
-
-$('#omni-upload-btn')?.addEventListener('click', () => openUploadSection(true));
-$('#chip-upload')?.addEventListener('click', () => openUploadSection(false));
 
 function showStatus(message, variant = 'error', stateLabel = null) {
   const status = $('#source-status');
@@ -446,7 +493,7 @@ async function inspectUrl(value, { silent = false } = {}) {
     if (!silent) showStatus(error.message, 'error');
   } finally {
     button.disabled = false;
-    setButtonLabel(button, 'Tampilkan');
+    setButtonLabel(button, 'Pratinjau');
   }
 }
 
@@ -482,7 +529,7 @@ function setSelectedFile(file) {
   if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; }
   selectedFile = null;
   uploadButton.disabled = true;
-  if (file.size > 2048 * 1024 * 1024) { fileLabel.textContent = 'Pilih atau jatuhkan video/audio di sini'; showStatus('Ukuran file maksimal 2 GB.', 'error'); return; }
+  if (file.size > 2048 * 1024 * 1024) { fileLabel.textContent = 'Pilih atau jatuhkan video/audio dari perangkatmu'; showStatus('Ukuran file maksimal 2 GB.', 'error'); return; }
   selectedFile = file;
   currentPreviewId = null; previewSourceValue = null;
   fileLabel.textContent = `${file.name} · ${formatSize(file.size)}`;
@@ -497,6 +544,7 @@ function setSelectedFile(file) {
       const duration = Number.isFinite(media.duration) ? ` · ${formatDuration(media.duration)}` : '';
       $('#preview-details').textContent = `${kind} · ${formatSize(file.size)}${duration}`;
     }, { once: true });
+    showStatus(`Berkas siap dikonversi ke ${$('#upload-output').value.toUpperCase()}.`, 'success', 'Berkas siap');
   } else preview.classList.add('hidden');
 }
 
@@ -518,6 +566,7 @@ bindDropZone($('#drop-zone'), fileInput, setSelectedFile);
 function updateImageButtonLabel() {
   if (!imageButton || !imageOutput) return;
   setButtonLabel(imageButton, `Konversi ke ${imageOutput.value.toUpperCase()}`);
+  syncImgPresetPills();
 }
 imageOutput?.addEventListener('change', updateImageButtonLabel);
 
@@ -565,6 +614,7 @@ const DOC_ALLOWED_TARGETS = {
 function updateDocButtonLabel() {
   if (!docButton || !docOutput) return;
   setButtonLabel(docButton, `Konversi ke ${docOutput.value.toUpperCase()}`);
+  syncDocPresetPills();
 }
 docOutput?.addEventListener('change', updateDocButtonLabel);
 
@@ -575,6 +625,9 @@ function syncDocOptionsForExt(ext) {
     opt.disabled = !allowed.includes(opt.value);
     opt.hidden = !allowed.includes(opt.value);
   });
+  for (const btn of docPresetBtns) {
+    btn.disabled = !allowed.includes(btn.dataset.docPreset);
+  }
   if (!allowed.includes(docOutput.value)) {
     docOutput.value = allowed[0];
   }
@@ -587,7 +640,7 @@ function setSelectedDoc(file) {
   selectedDocFile = null;
   docButton.disabled = true;
   if (file.size > 2048 * 1024 * 1024) {
-    docLabel.textContent = 'Pilih atau jatuhkan dokumen PDF, Word (.docx), atau TXT';
+    docLabel.textContent = 'Pilih atau jatuhkan file PDF, Word (.docx), atau TXT';
     showStatus('Ukuran dokumen maksimal 2 GB.', 'error');
     return;
   }
@@ -598,6 +651,9 @@ function setSelectedDoc(file) {
   }
   selectedDocFile = file;
   docLabel.textContent = `${file.name} · ${formatSize(file.size)}`;
+  if (docDropHint) {
+    docDropHint.textContent = `Berkas ${ext.toUpperCase()} dipilih · pilih format tujuan di bawah lalu klik Konversi`;
+  }
   syncDocOptionsForExt(ext);
   docButton.disabled = false;
   showPreview({ title: file.name, details: `Dokumen ${ext.toUpperCase()} · ${formatSize(file.size)}`, element: null });
@@ -743,7 +799,7 @@ $('#process-url')?.addEventListener('click', async () => {
     showStatus('Permintaan diterima. Sedang menyiapkan media sebelum konversi.', 'success', 'Menunggu pemrosesan');
     await watchJob(data);
   } catch (error) { showStatus(error.message, 'error'); }
-  finally { button.disabled = false; setButtonLabel(button, 'Proses media'); }
+  finally { button.disabled = false; setButtonLabel(button, 'Proses & Unduh'); }
 });
 
 uploadButton?.addEventListener('click', async () => {

@@ -191,11 +191,9 @@ LEGAL_SLUGS = {"kebijakan-privasi", "syarat-layanan"}
 ADSENSE_SCRIPT = '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6898176272342462" crossorigin="anonymous"></script>'
 
 TOP_NAV = (
-    '<nav class="top-links" aria-label="Kategori alat">'
-    '<a class="top-link" href="/pdf-ke-word">PDF &amp; Word</a>'
-    '<a class="top-link" href="/konverter-gambar">Gambar</a>'
-    '<a class="top-link" href="/mp4-ke-mp3">Video &amp; Audio</a>'
+    '<nav class="top-links" aria-label="Navigasi utama">'
     '<a class="top-link" href="/panduan-konversi">Panduan</a>'
+    '<a class="top-link" href="/faq">FAQ</a>'
     "</nav>"
 )
 
@@ -234,16 +232,16 @@ STATIC_TEMPLATE = """<!doctype html>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
 <meta name="google-adsense-account" content="ca-pub-6898176272342462">
 {ad_script}
-<link rel="stylesheet" href="/static/style.css?v=22"></head>
+<link rel="stylesheet" href="/static/style.css?v=23"></head>
 <body><div class="page"><header class="topbar"><a class="brand" href="/">{logo}<span>ze<b>Convert</b></span></a>{top_nav}</header>
 <main class="card prose">{body}</main><footer>{nav}<p>Gunakan hanya untuk berkas dan konten yang kamu miliki atau berhak kamu proses.</p></footer></div></body></html>"""
 
 
-def _tab_attrs(active: str, current: str) -> tuple[str, str]:
+def _mode_attrs(active: str, current: str) -> tuple[str, str]:
     is_sel = active == current
-    tab_attr = 'aria-selected="true" focusgroupstart tabindex="0"' if is_sel else 'aria-selected="false" tabindex="-1"'
+    radio_attr = "checked" if is_sel else ""
     panel_attr = "" if is_sel else 'hidden="until-found"'
-    return tab_attr, panel_attr
+    return radio_attr, panel_attr
 
 
 def render_home(slug: str, host: str | None = None) -> str | None:
@@ -254,9 +252,9 @@ def render_home(slug: str, host: str | None = None) -> str | None:
     text = (FRONTEND_DIR / "index.html").read_text(encoding="utf-8")
     canonical = f"{base}/{slug}" if slug else f"{base}/"
     active_tab = meta.get("default_tab", "media")
-    t_media, p_media = _tab_attrs(active_tab, "media")
-    t_image, p_image = _tab_attrs(active_tab, "image")
-    t_doc, p_doc = _tab_attrs(active_tab, "document")
+    r_media, p_media = _mode_attrs(active_tab, "media")
+    r_image, p_image = _mode_attrs(active_tab, "image")
+    r_doc, p_doc = _mode_attrs(active_tab, "document")
     values = {
         "TITLE": html.escape(meta["title"]),
         "DESC": html.escape(meta["description"], quote=True),
@@ -269,9 +267,9 @@ def render_home(slug: str, host: str | None = None) -> str | None:
         "DEFAULT_TAB": html.escape(active_tab, quote=True),
         "DEFAULT_IMG_OUT": html.escape(meta.get("default_img_out", "png"), quote=True),
         "DEFAULT_DOC_OUT": html.escape(meta.get("default_doc_out", "docx"), quote=True),
-        "TAB_MEDIA_ATTR": t_media,
-        "TAB_IMAGE_ATTR": t_image,
-        "TAB_DOC_ATTR": t_doc,
+        "RADIO_MEDIA_ATTR": r_media,
+        "RADIO_IMAGE_ATTR": r_image,
+        "RADIO_DOC_ATTR": r_doc,
         "PANEL_MEDIA_ATTR": p_media,
         "PANEL_IMAGE_ATTR": p_image,
         "PANEL_DOC_ATTR": p_doc,
