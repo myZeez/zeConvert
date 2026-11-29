@@ -6,9 +6,24 @@ const fileInput = $('#media-file');
 const fileLabel = $('#file-label');
 const uploadButton = $('#process-upload');
 const pasteButton = $('#paste-url');
+
+const imageInput = $('#image-file');
+const imageLabel = $('#image-file-label');
+const imageOutput = $('#image-output');
+const imageQuality = $('#image-quality');
+const imageButton = $('#process-image');
+
+const docInput = $('#doc-file');
+const docLabel = $('#doc-file-label');
+const docOutput = $('#doc-output');
+const docQuality = $('#doc-quality');
+const docButton = $('#process-doc');
+
 let currentJobId = null;
 let pollTimer = null;
 let selectedFile = null;
+let selectedImageFile = null;
+let selectedDocFile = null;
 let previewObjectUrl = null;
 let currentPreviewId = null;
 let previewSourceValue = null;
@@ -19,7 +34,7 @@ let previewSourceValue = null;
   const text = h1.textContent.trim();
   if (!/^Ubah\s+.+\s+jadi\s+musik$/i.test(text)) return;
 
-  h1.setAttribute('aria-label', 'Ubah video jadi musik, ubah link jadi video MP4 dan audio MP3');
+  h1.setAttribute('aria-label', 'Ubah video jadi musik, PDF jadi Word, Word jadi PDF, dan gambar jadi PNG, WebP, atau SVG');
 
   const wrap = document.createElement('span');
   wrap.className = 'hero-typed-wrap';
@@ -49,8 +64,9 @@ let previewSourceValue = null;
 
   const pairs = [
     { src: 'video', dst: 'musik' },
-    { src: 'link', dst: 'video' },
-    { src: 'Shorts & Reels', dst: 'MP3' },
+    { src: 'PDF', dst: 'Word (.docx)' },
+    { src: 'Word', dst: 'PDF rapi' },
+    { src: 'gambar', dst: 'PNG, WebP & SVG' },
     { src: 'tautan media', dst: 'MP4 HD' },
   ];
 
@@ -82,7 +98,7 @@ let previewSourceValue = null;
         window.setTimeout(step, 260);
         return;
       }
-      window.setTimeout(step, 42);
+      window.setTimeout(step, 40);
       return;
     }
 
@@ -95,19 +111,105 @@ let previewSourceValue = null;
       return;
     }
     caret.classList.add('is-typing');
-    window.setTimeout(step, 78);
+    window.setTimeout(step, 74);
   }
 
   window.setTimeout(step, 1900);
 }());
 
 function setButtonLabel(button, text) {
+  if (!button) return;
   const target = button.querySelector('.btn-text') || button;
   target.textContent = text;
 }
 
+const converterTabsRoot = $('#converter-tabs');
+const tabButtons = Array.from(document.querySelectorAll('.mode-tab[role="tab"]'));
+const tabPanels = new Map([
+  ['media', $('#panel-media')],
+  ['image', $('#panel-image')],
+  ['document', $('#panel-doc')],
+]);
+
+function selectConverterTab(tabName, { focus = false } = {}) {
+  const selectedBtn = tabButtons.find((btn) => btn.dataset.tab === tabName);
+  if (!selectedBtn) return;
+
+  for (const btn of tabButtons) {
+    const isSel = btn === selectedBtn;
+    btn.setAttribute('aria-selected', String(isSel));
+    btn.toggleAttribute('focusgroupstart', isSel);
+    btn.tabIndex = isSel ? 0 : -1;
+    const panel = tabPanels.get(btn.dataset.tab);
+    if (panel) {
+      if (isSel) panel.removeAttribute('hidden');
+      else panel.setAttribute('hidden', 'until-found');
+    }
+  }
+
+  try {
+    selectedBtn.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' });
+  } catch {
+    selectedBtn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  if (focus) selectedBtn.focus();
+}
+
+(function initConverterTabs() {
+  if (!converterTabsRoot || !tabButtons.length) return;
+  const defaultImgOut = converterTabsRoot.dataset.defaultImgOut;
+  const defaultDocOut = converterTabsRoot.dataset.defaultDocOut;
+  if (defaultImgOut && imageOutput && imageOutput.querySelector(`option[value="${defaultImgOut}"]`)) {
+    imageOutput.value = defaultImgOut;
+  }
+  if (defaultDocOut && docOutput && docOutput.querySelector(`option[value="${defaultDocOut}"]`)) {
+    docOutput.value = defaultDocOut;
+  }
+
+  for (const btn of tabButtons) {
+    btn.addEventListener('click', () => selectConverterTab(btn.dataset.tab));
+  }
+
+  // Fallback roving arrow-key navigation when native focusgroup is unavailable
+  if (!Object.hasOwn(HTMLElement.prototype, 'focusGroup')) {
+    const tablist = converterTabsRoot.querySelector('[role="tablist"]');
+    tablist?.addEventListener('keydown', (event) => {
+      const idx = tabButtons.indexOf(document.activeElement);
+      if (idx === -1) return;
+      let nextIdx = -1;
+      if (event.key === 'ArrowRight') nextIdx = (idx + 1) % tabButtons.length;
+      else if (event.key === 'ArrowLeft') nextIdx = (idx - 1 + tabButtons.length) % tabButtons.length;
+      else if (event.key === 'Home') nextIdx = 0;
+      else if (event.key === 'End') nextIdx = tabButtons.length - 1;
+      if (nextIdx !== -1) {
+        event.preventDefault();
+        selectConverterTab(tabButtons[nextIdx].dataset.tab, { focus: true });
+      }
+    });
+  }
+
+  for (const [name, panel] of tabPanels.entries()) {
+    panel?.addEventListener('beforematch', () => selectConverterTab(name));
+  }
+
+  document.querySelectorAll('[data-switch-tab]').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      const targetTab = chip.dataset.switchTab;
+      if (chip.dataset.docOut && docOutput) {
+        docOutput.value = chip.dataset.docOut;
+        updateDocButtonLabel();
+      }
+      if (chip.dataset.imgOut && imageOutput) {
+        imageOutput.value = chip.dataset.imgOut;
+        updateImageButtonLabel();
+      }
+      selectConverterTab(targetTab, { focus: true });
+    });
+  });
+}());
+
 function syncPasteButton() {
-  if (!pasteButton) return;
+  if (!pasteButton || !input) return;
   const hasValue = Boolean(input.value.trim());
   setButtonLabel(pasteButton, hasValue ? 'Hapus' : 'Tempel');
   const label = hasValue ? 'Hapus URL' : 'Tempel dari clipboard';
@@ -121,15 +223,15 @@ function syncPasteButton() {
   }
 }
 
-input.addEventListener('input', syncPasteButton);
-input.addEventListener('paste', () => {
+input?.addEventListener('input', syncPasteButton);
+input?.addEventListener('paste', () => {
   window.setTimeout(() => {
     syncPasteButton();
     const value = input.value.trim();
     if (value.startsWith('https://')) inspectUrl(value, { silent: true });
   }, 0);
 });
-input.addEventListener('keydown', (event) => {
+input?.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') {
     event.preventDefault();
     $('#process-url').click();
@@ -167,6 +269,7 @@ if (pasteButton) {
 }
 
 function openUploadSection(triggerPicker = false) {
+  selectConverterTab('media');
   const details = $('#upload-details');
   if (!details) return;
   details.open = true;
@@ -188,7 +291,7 @@ function showStatus(message, variant = 'error', stateLabel = null) {
 }
 
 function sourceState(resolution) {
-  if (resolution.can_process) return 'Sumber media terdeteksi · validasi file diperlukan';
+  if (resolution.can_process) return 'Sumber media terdeteksi · siap diproses';
   if (resolution.metadata_available) return 'Metadata tersedia · file sumber tidak tersedia';
   if (resolution.can_embed) return 'Embed tersedia · sumber media belum tersedia';
   if (resolution.status === 'invalid_url') return 'URL tidak valid';
@@ -248,15 +351,18 @@ function setExpanded(on) {
   const button = $('#expand-preview');
   button.textContent = on ? 'Perkecil' : 'Perbesar'; button.setAttribute('aria-pressed', String(on));
 }
-$('#expand-preview').addEventListener('click', () => setExpanded(!preview.classList.contains('expanded')));
+$('#expand-preview')?.addEventListener('click', () => setExpanded(!preview.classList.contains('expanded')));
 
-function showPreview({ title, details, url, element }) {
+function showPreview({ title, details, element }) {
+  const expandBtn = $('#expand-preview');
   if (element) {
     player.classList.remove('hidden');
     player.replaceChildren(element);
+    expandBtn?.classList.remove('hidden');
   } else {
     player.replaceChildren();
     player.classList.add('hidden');
+    expandBtn?.classList.add('hidden');
   }
   $('#preview-title').textContent = title;
   $('#preview-details').textContent = details;
@@ -290,7 +396,7 @@ async function inspectUrl(value, { silent = false } = {}) {
   try {
     const classifyResponse = await fetch('/api/media/inspect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: value }) });
     if (!classifyResponse.ok) {
-      if (!silent) throw new Error('Backend tidak dapat memeriksa metadata. Pastikan server sedang berjalan.');
+      if (!silent) throw new Error('Tidak dapat memeriksa metadata saat ini.');
       return;
     }
     const resolution = await classifyResponse.json();
@@ -344,54 +450,160 @@ async function inspectUrl(value, { silent = false } = {}) {
   }
 }
 
-$('#show-link').addEventListener('click', () => {
+$('#show-link')?.addEventListener('click', () => {
   const value = input.value.trim();
   if (!value) { input.focus(); return; }
   inspectUrl(value, { silent: false });
 });
 
-$('#url-output').addEventListener('change', () => {
+$('#url-output')?.addEventListener('change', () => {
   const mp3 = $('#url-output').value === 'mp3';
   $('#url-bitrate-field').classList.toggle('hidden', !mp3);
   $('#url-quality-field').classList.toggle('hidden', mp3);
 });
-$('#url-output').dispatchEvent(new Event('change'));
+$('#url-output')?.dispatchEvent(new Event('change'));
 
 function updateUploadOutput() {
+  if (!uploadButton) return;
   const output = $('#upload-output').value;
   $('#upload-bitrate-field').classList.toggle('hidden', output !== 'mp3');
   $('#upload-quality-field').classList.toggle('hidden', output !== 'mp4');
   setButtonLabel(uploadButton, `Konversi ke ${output.toUpperCase()}`);
 }
-$('#upload-output').addEventListener('change', updateUploadOutput);
+$('#upload-output')?.addEventListener('change', updateUploadOutput);
+
+function formatSize(bytes) {
+  if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
 
 function setSelectedFile(file) {
   if (!file) return;
   if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; }
   selectedFile = null;
   uploadButton.disabled = true;
-  if (file.size > 2048 * 1024 * 1024) { fileLabel.textContent = 'Pilih atau jatuhkan file di sini'; alert('Ukuran file maksimal 2 GB.'); return; }
+  if (file.size > 2048 * 1024 * 1024) { fileLabel.textContent = 'Pilih atau jatuhkan video/audio di sini'; showStatus('Ukuran file maksimal 2 GB.', 'error'); return; }
   selectedFile = file;
   currentPreviewId = null; previewSourceValue = null;
-  fileLabel.textContent = `${file.name} · ${(file.size / 1024 / 1024).toFixed(1)} MB`;
+  fileLabel.textContent = `${file.name} · ${formatSize(file.size)}`;
   uploadButton.disabled = false;
   if (file.type.startsWith('video/') || file.type.startsWith('audio/')) {
     previewObjectUrl = URL.createObjectURL(file);
     const media = document.createElement(file.type.startsWith('video/') ? 'video' : 'audio');
     media.controls = true; media.preload = 'metadata'; media.src = previewObjectUrl;
     const kind = file.type.startsWith('video/') ? 'Video lokal' : 'Audio lokal';
-    showPreview({ title: file.name, details: `${kind} · ${(file.size / 1024 / 1024).toFixed(1)} MB`, element: media });
+    showPreview({ title: file.name, details: `${kind} · ${formatSize(file.size)}`, element: media });
     media.addEventListener('loadedmetadata', () => {
-      const duration = Number.isFinite(media.duration) ? ` · ${Math.round(media.duration)} detik` : '';
-      $('#preview-details').textContent = `${kind} · ${(file.size / 1024 / 1024).toFixed(1)} MB${duration}`;
+      const duration = Number.isFinite(media.duration) ? ` · ${formatDuration(media.duration)}` : '';
+      $('#preview-details').textContent = `${kind} · ${formatSize(file.size)}${duration}`;
     }, { once: true });
   } else preview.classList.add('hidden');
 }
-fileInput.addEventListener('change', () => setSelectedFile(fileInput.files[0]));
-const drop = $('#drop-zone');
-drop.addEventListener('dragover', (event) => { event.preventDefault(); drop.classList.add('drag'); });
-drop.addEventListener('dragleave', () => drop.classList.remove('drag'));
-drop.addEventListener('drop', (event) => { event.preventDefault(); drop.classList.remove('drag'); setSelectedFile(event.dataTransfer.files[0]); });
+
+function bindDropZone(zoneEl, inputEl, onFile) {
+  if (!zoneEl || !inputEl) return;
+  inputEl.addEventListener('change', () => onFile(inputEl.files[0]));
+  zoneEl.addEventListener('dragover', (event) => { event.preventDefault(); zoneEl.classList.add('drag'); });
+  zoneEl.addEventListener('dragleave', () => zoneEl.classList.remove('drag'));
+  zoneEl.addEventListener('drop', (event) => {
+    event.preventDefault();
+    zoneEl.classList.remove('drag');
+    if (event.dataTransfer.files[0]) onFile(event.dataTransfer.files[0]);
+  });
+}
+
+bindDropZone($('#drop-zone'), fileInput, setSelectedFile);
+
+// --- Image Converter Logic ---
+function updateImageButtonLabel() {
+  if (!imageButton || !imageOutput) return;
+  setButtonLabel(imageButton, `Konversi ke ${imageOutput.value.toUpperCase()}`);
+}
+imageOutput?.addEventListener('change', updateImageButtonLabel);
+
+function setSelectedImage(file) {
+  if (!file) return;
+  if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; }
+  selectedImageFile = null;
+  imageButton.disabled = true;
+  if (file.size > 2048 * 1024 * 1024) {
+    imageLabel.textContent = 'Pilih atau jatuhkan gambar di sini';
+    showStatus('Ukuran gambar maksimal 2 GB.', 'error');
+    return;
+  }
+  const ext = (file.name.split('.').pop() || '').toLowerCase();
+  const validExts = ['png', 'jpg', 'jpeg', 'webp', 'svg', 'bmp', 'gif', 'tiff', 'tif', 'ico'];
+  if (!validExts.includes(ext)) {
+    showStatus('Format gambar tidak didukung. Gunakan PNG, JPG, WebP, SVG, BMP, GIF, TIFF, atau ICO.', 'error');
+    return;
+  }
+  selectedImageFile = file;
+  imageLabel.textContent = `${file.name} · ${formatSize(file.size)}`;
+  if (imageOutput.value === ext || (ext === 'jpeg' && imageOutput.value === 'jpg')) {
+    imageOutput.value = ext === 'png' ? 'webp' : 'png';
+  }
+  updateImageButtonLabel();
+  imageButton.disabled = false;
+
+  previewObjectUrl = URL.createObjectURL(file);
+  const img = document.createElement('img');
+  img.src = previewObjectUrl;
+  img.alt = file.name;
+  showPreview({ title: file.name, details: `Gambar ${ext.toUpperCase()} · ${formatSize(file.size)}`, element: img });
+  showStatus(`Gambar siap dikonversi ke ${imageOutput.value.toUpperCase()}.`, 'success', 'Berkas siap');
+}
+bindDropZone($('#image-drop-zone'), imageInput, setSelectedImage);
+
+// --- Document Converter Logic ---
+const DOC_ALLOWED_TARGETS = {
+  pdf: ['docx', 'png', 'jpg', 'webp', 'txt'],
+  docx: ['pdf', 'txt'],
+  txt: ['pdf', 'docx'],
+  md: ['pdf', 'docx'],
+};
+
+function updateDocButtonLabel() {
+  if (!docButton || !docOutput) return;
+  setButtonLabel(docButton, `Konversi ke ${docOutput.value.toUpperCase()}`);
+}
+docOutput?.addEventListener('change', updateDocButtonLabel);
+
+function syncDocOptionsForExt(ext) {
+  if (!docOutput) return;
+  const allowed = DOC_ALLOWED_TARGETS[ext] || ['docx', 'pdf', 'png', 'jpg', 'webp', 'txt'];
+  Array.from(docOutput.options).forEach((opt) => {
+    opt.disabled = !allowed.includes(opt.value);
+    opt.hidden = !allowed.includes(opt.value);
+  });
+  if (!allowed.includes(docOutput.value)) {
+    docOutput.value = allowed[0];
+  }
+  updateDocButtonLabel();
+}
+
+function setSelectedDoc(file) {
+  if (!file) return;
+  if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; }
+  selectedDocFile = null;
+  docButton.disabled = true;
+  if (file.size > 2048 * 1024 * 1024) {
+    docLabel.textContent = 'Pilih atau jatuhkan dokumen PDF, Word (.docx), atau TXT';
+    showStatus('Ukuran dokumen maksimal 2 GB.', 'error');
+    return;
+  }
+  const ext = (file.name.split('.').pop() || '').toLowerCase();
+  if (!DOC_ALLOWED_TARGETS[ext]) {
+    showStatus('Format dokumen belum didukung. Gunakan file .pdf, .docx, .txt, atau .md.', 'error');
+    return;
+  }
+  selectedDocFile = file;
+  docLabel.textContent = `${file.name} · ${formatSize(file.size)}`;
+  syncDocOptionsForExt(ext);
+  docButton.disabled = false;
+  showPreview({ title: file.name, details: `Dokumen ${ext.toUpperCase()} · ${formatSize(file.size)}`, element: null });
+  showStatus(`Dokumen siap dikonversi ke ${docOutput.value.toUpperCase()}.`, 'success', 'Dokumen siap');
+}
+bindDropZone($('#doc-drop-zone'), docInput, setSelectedDoc);
 
 function showJob(job) {
   $('#job-section').classList.remove('hidden');
@@ -402,22 +614,22 @@ function showJob(job) {
   const badge = $('#job-badge'); badge.textContent = job.status === 'completed' ? 'Selesai' : job.status === 'failed' ? 'Gagal' : job.status === 'queued' ? 'Antrean' : 'Memproses';
   badge.className = `badge ${job.status === 'completed' ? 'done' : ['failed', 'canceled'].includes(job.status) ? 'failed' : ''}`;
   if (job.status === 'completed') showStatus(job.message || 'File siap diunduh.', 'success', 'Konversi selesai');
-  else if (job.status === 'failed') showStatus(job.message || 'Pemrosesan gagal.', 'error', 'Sumber/proses gagal');
+  else if (job.status === 'failed') showStatus(job.message || 'Pemrosesan gagal.', 'error', 'Proses gagal');
   else if (job.status === 'canceled') showStatus(job.message || 'Pekerjaan dibatalkan.', 'error', 'Dibatalkan');
   else {
     const processingState = job.status === 'queued' ? 'Menunggu pemrosesan'
       : job.stage === 'Mengunduh media' || job.stage === 'Mengambil media' ? 'Sedang mengunduh'
-        : job.stage === 'Memvalidasi media' || job.stage === 'Memvalidasi hasil' ? 'Sedang memvalidasi'
+        : job.stage.startsWith('Memvalidasi') || job.stage.startsWith('Memeriksa') ? 'Sedang memeriksa'
           : job.stage.startsWith('Mengonversi') || job.stage === 'Menggabungkan bagian' ? 'Sedang mengonversi' : 'Sedang diproses';
     showStatus(job.message || job.stage, 'success', processingState);
   }
-  $('#job-ad').classList.remove('hidden'); // iklan muncul begitu tombol proses ditekan
+  $('#job-ad').classList.remove('hidden');
   $('#cancel-job').classList.toggle('hidden', !['queued', 'processing'].includes(job.status));
   const result = $('#job-result');
   if (job.status === 'completed') {
     result.classList.remove('hidden');
     $('#result-name').textContent = job.output_name;
-    $('#result-size').textContent = job.output_size ? `${(job.output_size / 1024 / 1024).toFixed(2)} MB` : '';
+    $('#result-size').textContent = job.output_size ? formatSize(job.output_size) : '';
     const dl = $('#download-result');
     dl.href = job.download_url || `/api/jobs/${encodeURIComponent(job.id)}/download`;
     if (job.output_name) dl.download = job.output_name;
@@ -437,7 +649,7 @@ function showQuickReady(data) {
       img.referrerPolicy = 'no-referrer';
       element = img;
     }
-    const details = [data.author, data.duration && formatDuration(data.duration), data.filesize && `${(data.filesize / 1024 / 1024).toFixed(2)} MB`].filter(Boolean).join(' · ') || 'Siap diunduh via browser';
+    const details = [data.author, data.duration && formatDuration(data.duration), data.filesize && formatSize(data.filesize)].filter(Boolean).join(' · ') || 'Siap diunduh via browser';
     if (element || preview.classList.contains('hidden')) {
       showPreview({ title: data.title || data.output_name, details, element });
     }
@@ -453,33 +665,49 @@ function showQuickReady(data) {
     status: 'completed',
     stage: 'Siap diunduh via browser',
     progress: 100,
-    message: 'Pengunduhan langsung dimulai di Chrome. Klik Download jika perlu mengunduh ulang.',
+    message: 'Pengunduhan langsung dimulai di browser. Klik Download jika perlu mengunduh ulang.',
     created_at: nowSec,
     updated_at: nowSec,
   });
   showStatus('Link siap! Pengunduhan langsung dimulai di browser.', 'success', 'Langsung diunduh');
 }
 
-async function watchJob(job) {
+async function watchJob(job, { autoDownload = false } = {}) {
   currentJobId = job.id;
   showJob(job);
   clearInterval(pollTimer);
-  if (['completed', 'failed', 'canceled'].includes(job.status)) return;
+  if (job.status === 'completed') {
+    if (autoDownload) {
+      triggerBrowserDownload(`/api/jobs/${encodeURIComponent(job.id)}/download`, job.output_name);
+    }
+    return;
+  }
+  if (['failed', 'canceled'].includes(job.status)) return;
+
+  let downloaded = false;
   pollTimer = setInterval(async () => {
     try {
       const response = await fetch(`/api/jobs/${encodeURIComponent(currentJobId)}`);
       if (!response.ok) throw new Error('Pekerjaan tidak tersedia.');
-      const latest = await response.json(); showJob(latest);
-      if (['completed', 'failed', 'canceled'].includes(latest.status)) clearInterval(pollTimer);
+      const latest = await response.json();
+      showJob(latest);
+      if (['completed', 'failed', 'canceled'].includes(latest.status)) {
+        clearInterval(pollTimer);
+        if (latest.status === 'completed' && autoDownload && !downloaded) {
+          downloaded = true;
+          triggerBrowserDownload(`/api/jobs/${encodeURIComponent(latest.id)}/download`, latest.output_name);
+        }
+      }
     } catch (error) {
-      clearInterval(pollTimer); $('#job-message').textContent = error.message;
+      clearInterval(pollTimer);
+      $('#job-message').textContent = error.message;
     }
-  }, 400);
+  }, 350);
 }
 
-$('#process-url').addEventListener('click', async () => {
+$('#process-url')?.addEventListener('click', async () => {
   const value = input.value.trim();
-  if (!value) { showStatus('Masukkan URL HTTPS langsung ke file media.', 'error'); return; }
+  if (!value) { showStatus('Masukkan tautan media HTTPS terlebih dahulu.', 'error'); return; }
   const button = $('#process-url'); button.disabled = true; setButtonLabel(button, 'Membaca link…');
   try {
     const body = { output: $('#url-output').value, bitrate: Number($('#url-bitrate').value), quality: $('#url-quality').value };
@@ -518,19 +746,48 @@ $('#process-url').addEventListener('click', async () => {
   finally { button.disabled = false; setButtonLabel(button, 'Proses media'); }
 });
 
-uploadButton.addEventListener('click', async () => {
+uploadButton?.addEventListener('click', async () => {
   const file = selectedFile; if (!file) return;
   uploadButton.disabled = true; setButtonLabel(uploadButton, 'Mengunggah…');
   try {
     const form = new FormData(); form.append('file', file); form.append('output', $('#upload-output').value); form.append('bitrate', $('#upload-bitrate').value); form.append('quality', $('#upload-quality').value);
     const response = await fetch('/api/jobs/upload', { method: 'POST', body: form });
     const data = await response.json(); if (!response.ok) throw new Error(errorText(data.detail, 'Upload gagal.'));
-    await watchJob(data);
-  } catch (error) { alert(error.message); }
+    await watchJob(data, { autoDownload: true });
+  } catch (error) { showStatus(error.message, 'error'); }
   finally { uploadButton.disabled = false; updateUploadOutput(); }
 });
 
-$('#cancel-job').addEventListener('click', async () => {
+async function submitFileConversion(file, outputVal, qualityVal, buttonEl, restoreLabelFn) {
+  if (!file || !buttonEl) return;
+  buttonEl.disabled = true;
+  setButtonLabel(buttonEl, 'Mengonversi…');
+  try {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('output', outputVal);
+    form.append('quality', qualityVal);
+    const response = await fetch('/api/jobs/file', { method: 'POST', body: form });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(errorText(data.detail, 'Konversi berkas gagal.'));
+    await watchJob(data, { autoDownload: true });
+  } catch (error) {
+    showStatus(error.message, 'error');
+  } finally {
+    buttonEl.disabled = false;
+    restoreLabelFn();
+  }
+}
+
+imageButton?.addEventListener('click', () => {
+  submitFileConversion(selectedImageFile, imageOutput.value, imageQuality.value, imageButton, updateImageButtonLabel);
+});
+
+docButton?.addEventListener('click', () => {
+  submitFileConversion(selectedDocFile, docOutput.value, docQuality.value, docButton, updateDocButtonLabel);
+});
+
+$('#cancel-job')?.addEventListener('click', async () => {
   if (!currentJobId) return;
   const button = $('#cancel-job'); button.disabled = true; setButtonLabel(button, 'Membatalkan…');
   try {
@@ -539,8 +796,10 @@ $('#cancel-job').addEventListener('click', async () => {
     if (!response.ok) throw new Error(errorText(data.detail, 'Pekerjaan tidak dapat dibatalkan.'));
     clearInterval(pollTimer); showJob(data);
   } catch (error) { $('#job-message').textContent = error.message; }
-  finally { button.disabled = false; setButtonLabel(button, 'Batalkan pekerjaan'); }
+  finally { button.disabled = false; setButtonLabel(button, 'Batalkan'); }
 });
 
 syncPasteButton();
 updateUploadOutput();
+updateImageButtonLabel();
+updateDocButtonLabel();

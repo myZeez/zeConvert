@@ -1,8 +1,8 @@
-# zeConvert — Video & Audio Converter
+# zeConvert — All-in-One Document, Image, Video & Audio Converter
 
 Live Demo: **https://www.zeconvert.cloud/**
 
-Aplikasi web konverter video dan audio cepat berbasis FastAPI + FFmpeg dengan dukungan ekstraksi link (YouTube, TikTok, Instagram, Facebook, direct HTTPS media) serta upload file lokal ke MP4 (H.264/AAC) dan MP3 (128–320 kbps).
+Platform konversi berkas online serbaguna berbasis FastAPI: ubah dokumen (**PDF ↔ Word `.docx`**, PDF ke Gambar, TXT/MD ke PDF/Word), gambar (**PNG, JPG, WebP, SVG, ICO, BMP, PDF**), serta video & audio (**MP4 H.264/AAC** dan **MP3 128–320 kbps**).
 
 ## Batas dukungan
 

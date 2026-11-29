@@ -18,7 +18,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .config import FFMPEG, FRONTEND_DIR, MAX_ACTIVE_JOBS, MAX_ACTIVE_PREVIEWS, MAX_REMOTE_BYTES, MAX_UPLOAD_BYTES, OUTPUT_DIR, PREVIEW_TTL_SECONDS, UPLOAD_DIR, YT_DLP_ENABLED
-from .job_manager import JOBS, OWNER, TASKS, cancel_job, cleanup_expired, create_job, delete_job, public_job, run_job, start_job, update_job
+from .file_converter import MIME_TYPES, allowed_outputs_for_ext
+from .job_manager import JOBS, OWNER, TASKS, cancel_job, cleanup_expired, create_job, delete_job, public_job, run_job, start_file_job, start_job, update_job
 from .media_processor import probe
 from .providers import classify_url
 from .providers.registry import get_platform_provider
@@ -261,23 +262,22 @@ def owned_job(job_id: str) -> dict | None:
     return job if job and job.get("_owner") == OWNER.get() else None
 
 
-@app.get("/")
-async def home():
-    return HTMLResponse(pages.render_home(""), headers={"Cache-Control": "no-cache"})
+@app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
+async def home(request: Request):
+    return HTMLResponse(pages.render_home("", request.headers.get("host")), headers={"Cache-Control": "no-cache"})
 
 
-@app.get("/sitemap.xml", include_in_schema=False)
-async def sitemap_xml():
-    return Response(pages.sitemap(), media_type="application/xml")
+@app.api_route("/sitemap.xml", methods=["GET", "HEAD"], include_in_schema=False)
+async def sitemap_xml(request: Request):
+    return Response(pages.sitemap(request.headers.get("host")), media_type="application/xml", headers={"Cache-Control": "no-cache"})
 
 
-@app.get("/robots.txt", include_in_schema=False)
-async def robots_txt():
-    return PlainTextResponse(pages.robots())
+@app.api_route("/robots.txt", methods=["GET", "HEAD"], include_in_schema=False)
+async def robots_txt(request: Request):
+    return PlainTextResponse(pages.robots(request.headers.get("host")))
 
 
-
-@app.get("/ads.txt", include_in_schema=False)
+@app.api_route("/ads.txt", methods=["GET", "HEAD"], include_in_schema=False)
 async def ads_txt():
     return PlainTextResponse("google.com, pub-6898176272342462, DIRECT, f08c47fec0942fa0\n", headers={"Cache-Control": "no-cache"})
 
@@ -701,6 +701,46 @@ async def upload_job(file: UploadFile = File(...), output: str = Form("mp3"), bi
     return public_job(job)
 
 
+@app.post("/api/jobs/file", status_code=202)
+async def convert_file_job(file: UploadFile = File(...), output: str = Form(...), quality: str = Form("standard")):
+    ensure_job_capacity()
+    if quality not in {"high", "standard", "compact"}:
+        raise HTTPException(400, "Kualitas konversi tidak didukung.")
+    if not file.filename or Path(file.filename).name != file.filename:
+        raise HTTPException(400, "Nama file tidak valid.")
+    ext = Path(file.filename).suffix.lower()
+    allowed = allowed_outputs_for_ext(ext)
+    if not allowed:
+        raise HTTPException(400, f"Format berkas '{ext or 'tanpa ekstensi'}' belum didukung. Gunakan PDF, DOCX, TXT, PNG, JPG, WebP, SVG, BMP, GIF, TIFF, atau ICO.")
+    target = output.strip().lower()
+    if target not in allowed:
+        allowed_label = ", ".join(sorted(x.upper() for x in allowed))
+        raise HTTPException(400, f"Berkas {ext.upper()} hanya dapat dikonversi ke: {allowed_label}.")
+
+    job = create_job(file.filename[:180], target, 192, quality)
+    input_path = UPLOAD_DIR / f"{uuid.uuid4().hex}{ext}"
+    total = 0
+    try:
+        with input_path.open("wb") as dest:
+            while chunk := await file.read(1024 * 256):
+                total += len(chunk)
+                if total > MAX_UPLOAD_BYTES:
+                    raise HTTPException(413, f"File melebihi batas upload {MAX_UPLOAD_BYTES // (1024 * 1024)} MB.")
+                dest.write(chunk)
+    except Exception:
+        input_path.unlink(missing_ok=True)
+        JOBS.pop(job["id"], None)
+        raise
+    finally:
+        await file.close()
+    if total == 0:
+        input_path.unlink(missing_ok=True)
+        JOBS.pop(job["id"], None)
+        raise HTTPException(400, "File kosong.")
+    start_file_job(job, input_path, ext)
+    return public_job(job)
+
+
 @app.post("/api/jobs/download", status_code=202)
 @app.post("/api/jobs/convert", status_code=202)
 @app.post("/api/jobs/url", status_code=202, include_in_schema=False)
@@ -826,7 +866,8 @@ async def download_job(job_id: str):
     path = Path(job["_output_path"]).resolve()
     if path.parent != OUTPUT_DIR.resolve() or not path.is_file():
         raise HTTPException(404, "File hasil tidak tersedia.")
-    return FileResponse(path, filename=job["output_name"], media_type="audio/mpeg" if job["output_kind"] == "mp3" else "video/mp4")
+    media_type = job.get("_media_type") or MIME_TYPES.get(job["output_kind"], "application/octet-stream")
+    return FileResponse(path, filename=job["output_name"], media_type=media_type)
 
 
 @app.delete("/api/jobs/{job_id}", status_code=204)
@@ -846,9 +887,10 @@ async def cancel_job_endpoint(job_id: str):
 
 
 # Terakhir: rute satu-segmen ini tidak boleh menimpa rute lain.
-@app.get("/{slug}", include_in_schema=False)
-async def content_page(slug: str):
-    body = pages.render_home(slug) if slug in pages.HOME_PAGES else pages.render_static(slug)
+@app.api_route("/{slug}", methods=["GET", "HEAD"], include_in_schema=False)
+async def content_page(slug: str, request: Request):
+    host = request.headers.get("host")
+    body = pages.render_home(slug, host) if slug in pages.HOME_PAGES else pages.render_static(slug, host)
     if body is None:
         raise HTTPException(404, "Halaman tidak ditemukan.")
     return HTMLResponse(body, headers={"Cache-Control": "no-cache"})

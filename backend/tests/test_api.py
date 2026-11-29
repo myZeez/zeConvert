@@ -448,10 +448,15 @@ def test_ads_txt_lists_the_publisher(client):
     assert "pub-6898176272342462" in response.text and response.headers["content-type"].startswith("text/plain")
 
 
-@pytest.mark.parametrize("path", ["/", "/mp4-ke-mp3", "/video-ke-musik", "/panduan-konversi", "/panduan-bitrate-mp3", "/faq", "/tentang", "/kebijakan-privasi", "/syarat-layanan"])
+@pytest.mark.parametrize("path", [
+    "/", "/pdf-ke-word", "/word-ke-pdf", "/konverter-gambar", "/jpg-ke-png", "/svg-ke-png",
+    "/mp4-ke-mp3", "/video-ke-musik", "/panduan-konversi", "/panduan-dokumen-dan-gambar",
+    "/panduan-bitrate-mp3", "/faq", "/tentang", "/kebijakan-privasi", "/syarat-layanan",
+])
 def test_content_pages_render_without_leftover_placeholders(client, path):
     response = client.get(path)
     assert response.status_code == 200
+    assert client.head(path).status_code == 200
     assert "{{" not in response.text
     assert "google-adsense-account" in response.text
     if path in {"/kebijakan-privasi", "/syarat-layanan"}:
@@ -459,6 +464,16 @@ def test_content_pages_render_without_leftover_placeholders(client, path):
     else:
         assert "pagead2.googlesyndication.com" in response.text
     assert '<link rel="canonical"' in response.text
+
+
+def test_sitemap_and_robots_support_www_and_head(client):
+    assert client.head("/sitemap.xml").status_code == 200
+    assert client.head("/robots.txt").status_code == 200
+    www_xml = client.get("/sitemap.xml", headers={"Host": "www.zeconvert.cloud"}).text
+    assert "<loc>https://www.zeconvert.cloud/pdf-ke-word</loc>" in www_xml
+    assert "<loc>https://www.zeconvert.cloud/konverter-gambar</loc>" in www_xml
+    apex_xml = client.get("/sitemap.xml", headers={"Host": "zeconvert.cloud"}).text
+    assert "<loc>https://zeconvert.cloud/pdf-ke-word</loc>" in apex_xml
 
 
 def test_seo_files_and_unknown_pages(client):
@@ -604,3 +619,88 @@ def test_quick_media_and_ffmpeg_mp3_stream(client, monkeypatch, tmp_path):
     info = json.loads(subprocess.run([FFPROBE, "-v", "error", "-show_entries", "stream=codec_type,codec_name", "-of", "json", str(out)], capture_output=True, check=True).stdout)
     assert ("audio", "mp3") in {(s["codec_type"], s["codec_name"]) for s in info["streams"]}
     assert client.get("/api/stream/nonexistenttoken").status_code == 404
+
+
+def test_image_conversions_png_webp_jpg_svg_ico_pdf(client, tmp_path):
+    from PIL import Image
+
+    src_png = tmp_path / "logo.png"
+    Image.new("RGBA", (96, 64), (56, 189, 248, 200)).save(src_png, format="PNG")
+
+    for target_fmt in ("webp", "jpg", "svg", "ico", "pdf"):
+        with src_png.open("rb") as fh:
+            res = client.post("/api/jobs/file", files={"file": ("logo.png", fh, "image/png")}, data={"output": target_fmt, "quality": "standard"})
+        assert res.status_code == 202, res.text
+        job = wait_for_job(client, res.json()["id"])
+        assert job["status"] == "completed", job.get("message")
+        assert job["output_name"] == f"logo.{target_fmt}"
+        dl = client.get(f"/api/jobs/{job['id']}/download")
+        assert dl.status_code == 200 and len(dl.content) > 20
+        if target_fmt == "svg":
+            assert b"<svg" in dl.content
+        elif target_fmt == "pdf":
+            assert dl.content.startswith(b"%PDF-")
+
+    svg_file = tmp_path / "vector.svg"
+    svg_file.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80"><rect width="120" height="80" fill="#38bdf8"/></svg>', encoding="utf-8")
+    with svg_file.open("rb") as fh:
+        svg_res = client.post("/api/jobs/file", files={"file": ("vector.svg", fh, "image/svg+xml")}, data={"output": "png", "quality": "high"})
+    assert svg_res.status_code == 202
+    svg_job = wait_for_job(client, svg_res.json()["id"])
+    assert svg_job["status"] == "completed", svg_job.get("message")
+    png_bytes = client.get(f"/api/jobs/{svg_job['id']}/download").content
+    assert png_bytes.startswith(b"\x89PNG")
+
+
+def test_document_conversions_docx_pdf_roundtrip_and_multipage_zip(client, tmp_path):
+    import io
+    import zipfile
+    import docx
+    from fpdf import FPDF
+
+    doc_path = tmp_path / "laporan.docx"
+    d = docx.Document()
+    d.add_heading("Laporan Proyek zeConvert", level=1)
+    d.add_paragraph("Ini adalah paragraf pengujian konversi dokumen Word ke PDF.")
+    tbl = d.add_table(rows=2, cols=2)
+    tbl.cell(0, 0).text = "Kolom A"
+    tbl.cell(0, 1).text = "Kolom B"
+    tbl.cell(1, 0).text = "Data 1"
+    tbl.cell(1, 1).text = "Data 2"
+    d.save(str(doc_path))
+
+    with doc_path.open("rb") as fh:
+        pdf_res = client.post("/api/jobs/file", files={"file": ("laporan.docx", fh, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")}, data={"output": "pdf"})
+    assert pdf_res.status_code == 202, pdf_res.text
+    pdf_job = wait_for_job(client, pdf_res.json()["id"])
+    assert pdf_job["status"] == "completed", pdf_job.get("message")
+    pdf_bytes = client.get(f"/api/jobs/{pdf_job['id']}/download").content
+    assert pdf_bytes.startswith(b"%PDF-")
+
+    generated_pdf = tmp_path / "laporan.pdf"
+    generated_pdf.write_bytes(pdf_bytes)
+    with generated_pdf.open("rb") as fh:
+        docx_res = client.post("/api/jobs/file", files={"file": ("laporan.pdf", fh, "application/pdf")}, data={"output": "docx"})
+    assert docx_res.status_code == 202
+    docx_job = wait_for_job(client, docx_res.json()["id"])
+    assert docx_job["status"] == "completed", docx_job.get("message")
+    docx_bytes = client.get(f"/api/jobs/{docx_job['id']}/download").content
+    parsed_docx = docx.Document(io.BytesIO(docx_bytes))
+    full_text = "\n".join(p.text for p in parsed_docx.paragraphs) + "\n" + "\n".join(c.text for t in parsed_docx.tables for r in t.rows for c in r.cells)
+    assert "zeConvert" in full_text
+
+    multi_pdf = tmp_path / "dua-halaman.pdf"
+    mp = FPDF()
+    mp.add_page(); mp.set_font("Helvetica", size=12); mp.cell(text="Halaman Satu")
+    mp.add_page(); mp.set_font("Helvetica", size=12); mp.cell(text="Halaman Dua")
+    mp.output(str(multi_pdf))
+
+    with multi_pdf.open("rb") as fh:
+        zip_res = client.post("/api/jobs/file", files={"file": ("dua-halaman.pdf", fh, "application/pdf")}, data={"output": "png"})
+    assert zip_res.status_code == 202
+    zip_job = wait_for_job(client, zip_res.json()["id"])
+    assert zip_job["status"] == "completed", zip_job.get("message")
+    assert zip_job["output_name"] == "dua-halaman.zip"
+    zip_bytes = client.get(f"/api/jobs/{zip_job['id']}/download").content
+    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
+        assert sorted(zf.namelist()) == ["halaman-001.png", "halaman-002.png"]

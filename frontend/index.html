@@ -9,8 +9,8 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
   <meta name="google-adsense-account" content="ca-pub-6898176272342462">
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6898176272342462" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="/static/style.css?v=21">
-  <script src="/static/loader.js?v=6" defer></script><script src="/static/app.js?v=15" defer></script>
+  <link rel="stylesheet" href="/static/style.css?v=22">
+  <script src="/static/loader.js?v=6" defer></script><script src="/static/app.js?v=16" defer></script>
 </head>
 <body>
 <div class="page">
@@ -30,67 +30,196 @@
       </svg>
       <span>ze<b>Convert</b></span>
     </a>
-
+    {{TOP_NAV}}
   </header>
 
   <div class="layout" id="layout">
     <main class="main">
       <section class="hero-stage">
         <div class="hero-copy">
-          <span class="hero-pill"><span class="hero-pill-dot" aria-hidden="true"></span>Konverter Video &amp; Audio Cepat · Privat · Tanpa Akun</span>
+          <span class="hero-pill"><span class="hero-pill-dot" aria-hidden="true"></span>Dokumen · Gambar · Video &amp; Audio · Gratis &amp; Privat</span>
           <h1>{{H1}}</h1>
           <p class="sub">{{SUB}}</p>
         </div>
 
-        <div class="omnibox" id="omnibox">
-          <div class="omni-input-row">
-            <button id="omni-upload-btn" class="omni-plus" type="button" title="Unggah file dari perangkat" aria-label="Unggah file dari perangkat">
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <div class="converter-tabs" id="converter-tabs" data-default-tab="{{DEFAULT_TAB}}" data-default-img-out="{{DEFAULT_IMG_OUT}}" data-default-doc-out="{{DEFAULT_DOC_OUT}}">
+          <div class="mode-tablist" role="tablist" focusgroup="tablist nomemory" aria-label="Pilih kategori konversi">
+            <button type="button" role="tab" class="mode-tab" id="tab-media" data-tab="media" {{TAB_MEDIA_ATTR}}>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              <span>Video &amp; Audio</span>
             </button>
-            <div class="input-wrap">
-              <label class="sr-only" for="media-url">Tautan video atau media</label>
-              <input id="media-url" type="url" placeholder="Tempel link YouTube, TikTok, Instagram, Facebook, atau URL media..." autocomplete="url">
-              <button id="paste-url" class="button icon-btn" type="button" title="Tempel dari clipboard" aria-label="Tempel dari clipboard">
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
-                <span class="btn-text">Tempel</span>
-              </button>
-            </div>
-          </div>
-
-          <div id="tools" class="omni-toolbar">
-            <div class="omni-controls">
-              <div class="field omni-pill-field">
-                <label class="sr-only" for="url-output">Format output</label>
-                <span class="pill-dot" aria-hidden="true"></span>
-                <select id="url-output"><option value="mp4">Video MP4</option><option value="mp3">Audio MP3</option></select>
-              </div>
-              <div class="field omni-pill-field" id="url-quality-field">
-                <label class="sr-only" for="url-quality">Kualitas video</label>
-                <select id="url-quality"><option value="high">HD 1080p</option><option value="standard" selected>Standar 720p</option><option value="compact">Hemat 480p</option></select>
-              </div>
-              <div class="field omni-pill-field hidden" id="url-bitrate-field">
-                <label class="sr-only" for="url-bitrate">Bitrate audio</label>
-                <select id="url-bitrate"><option value="128">128 kbps</option><option value="192" selected>192 kbps</option><option value="256">256 kbps</option><option value="320">320 kbps</option></select>
-              </div>
-              <button id="show-link" class="button ghost omni-tool-btn" type="button">
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
-                <span class="btn-text">Tampilkan</span>
-              </button>
-            </div>
-            <button id="process-url" class="button primary omni-submit" type="button">
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg>
-              <span class="btn-text">Proses media</span>
+            <button type="button" role="tab" class="mode-tab" id="tab-image" data-tab="image" {{TAB_IMAGE_ATTR}}>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+              <span>Gambar (PNG/JPG/WebP/SVG)</span>
+            </button>
+            <button type="button" role="tab" class="mode-tab" id="tab-doc" data-tab="document" {{TAB_DOC_ATTR}}>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/></svg>
+              <span>Dokumen (PDF &amp; Word)</span>
             </button>
           </div>
-        </div>
 
-        <div class="hero-chips" aria-label="Platform yang didukung">
-          <span class="chip">YouTube</span>
-          <span class="chip">TikTok</span>
-          <span class="chip">Instagram</span>
-          <span class="chip">Facebook</span>
-          <span class="chip">Direct MP4/MP3</span>
-          <button type="button" id="chip-upload" class="chip chip-action">+ Unggah File Lokal</button>
+          <div class="mode-panels">
+            <!-- PANEL 1: VIDEO & AUDIO -->
+            <div role="tabpanel" id="panel-media" aria-labelledby="tab-media" {{PANEL_MEDIA_ATTR}}>
+              <div class="panel-inner">
+                <div class="omnibox" id="omnibox">
+                  <div class="omni-input-row">
+                    <button id="omni-upload-btn" class="omni-plus" type="button" title="Unggah video atau audio dari perangkat" aria-label="Unggah video atau audio dari perangkat">
+                      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    </button>
+                    <div class="input-wrap">
+                      <label class="sr-only" for="media-url">Tautan video atau media</label>
+                      <input id="media-url" type="url" placeholder="Tempel tautan media HTTPS atau klik + untuk unggah file video/audio..." autocomplete="url">
+                      <button id="paste-url" class="button icon-btn" type="button" title="Tempel dari clipboard" aria-label="Tempel dari clipboard">
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+                        <span class="btn-text">Tempel</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div id="tools" class="omni-toolbar">
+                    <div class="omni-controls">
+                      <div class="field omni-pill-field">
+                        <label class="sr-only" for="url-output">Format output</label>
+                        <span class="pill-dot" aria-hidden="true"></span>
+                        <select id="url-output"><option value="mp4">Video MP4</option><option value="mp3">Audio MP3</option></select>
+                      </div>
+                      <div class="field omni-pill-field" id="url-quality-field">
+                        <label class="sr-only" for="url-quality">Kualitas video</label>
+                        <select id="url-quality"><option value="high">HD 1080p</option><option value="standard" selected>Standar 720p</option><option value="compact">Hemat 480p</option></select>
+                      </div>
+                      <div class="field omni-pill-field hidden" id="url-bitrate-field">
+                        <label class="sr-only" for="url-bitrate">Bitrate audio</label>
+                        <select id="url-bitrate"><option value="128">128 kbps</option><option value="192" selected>192 kbps</option><option value="256">256 kbps</option><option value="320">320 kbps</option></select>
+                      </div>
+                      <button id="show-link" class="button ghost omni-tool-btn" type="button">
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
+                        <span class="btn-text">Tampilkan</span>
+                      </button>
+                    </div>
+                    <button id="process-url" class="button primary omni-submit" type="button">
+                      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg>
+                      <span class="btn-text">Proses media</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="hero-chips" aria-label="Pintasan alat konversi">
+                  <button type="button" id="chip-upload" class="chip chip-action">+ Unggah Video / Audio Lokal</button>
+                  <button type="button" class="chip chip-action" data-switch-tab="document" data-doc-out="docx">PDF → Word</button>
+                  <button type="button" class="chip chip-action" data-switch-tab="document" data-doc-out="pdf">Word → PDF</button>
+                  <button type="button" class="chip chip-action" data-switch-tab="image" data-img-out="webp">JPG/PNG → WebP</button>
+                  <button type="button" class="chip chip-action" data-switch-tab="image" data-img-out="png">SVG → PNG</button>
+                </div>
+
+                <details id="upload-details" class="card upload">
+                  <summary>Punya file video atau audio sendiri? Unggah dan konversi</summary>
+                  <div class="upload-body">
+                    <label id="drop-zone" class="drop-zone" for="media-file">
+                      <svg class="upload-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+                      <strong id="file-label">Pilih atau jatuhkan video/audio di sini</strong>
+                      <span class="muted">Maksimal 2 GB · MP4, MKV, MOV, WebM, AVI, MP3, M4A, WAV</span>
+                      <input id="media-file" type="file" accept="video/*,audio/*">
+                    </label>
+                    <div class="options">
+                      <div class="field"><label for="upload-output">Format</label><select id="upload-output"><option value="mp3">Audio MP3</option><option value="mp4">Video MP4</option></select></div>
+                      <div class="field hidden" id="upload-quality-field"><label for="upload-quality">Kualitas</label><select id="upload-quality"><option value="high">Tinggi</option><option value="standard" selected>Standar</option><option value="compact">Kecil</option></select></div>
+                      <div class="field" id="upload-bitrate-field"><label for="upload-bitrate">Bitrate</label><select id="upload-bitrate"><option value="128">128 kbps</option><option value="192" selected>192 kbps</option><option value="256">256 kbps</option><option value="320">320 kbps</option></select></div>
+                      <button id="process-upload" class="button primary" type="button" disabled>
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg>
+                        <span class="btn-text">Konversi ke MP3</span>
+                      </button>
+                    </div>
+                  </div>
+                </details>
+              </div>
+            </div>
+
+            <!-- PANEL 2: GAMBAR -->
+            <div role="tabpanel" id="panel-image" aria-labelledby="tab-image" {{PANEL_IMAGE_ATTR}}>
+              <div class="panel-inner">
+                <div class="omnibox file-box">
+                  <label id="image-drop-zone" class="drop-zone tool-drop-zone" for="image-file">
+                    <svg class="upload-icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+                    <strong id="image-file-label">Pilih atau jatuhkan gambar di sini</strong>
+                    <span class="muted">Mendukung PNG, JPG, JPEG, WebP, SVG, BMP, GIF, TIFF, ICO · Maksimal 2 GB</span>
+                    <input id="image-file" type="file" accept=".png,.jpg,.jpeg,.webp,.svg,.bmp,.gif,.tiff,.tif,.ico,image/*">
+                  </label>
+                  <div class="omni-toolbar file-toolbar">
+                    <div class="omni-controls">
+                      <div class="field omni-pill-field">
+                        <label class="sr-only" for="image-output">Format gambar tujuan</label>
+                        <span class="pill-dot" aria-hidden="true"></span>
+                        <select id="image-output">
+                          <option value="png">Ke PNG (Transparan)</option>
+                          <option value="jpg">Ke JPG (Foto Ringkas)</option>
+                          <option value="webp">Ke WebP (Modern Web)</option>
+                          <option value="svg">Ke SVG (Vektor)</option>
+                          <option value="ico">Ke ICO (Favicon)</option>
+                          <option value="bmp">Ke BMP (Bitmap)</option>
+                          <option value="pdf">Ke PDF (Dokumen)</option>
+                        </select>
+                      </div>
+                      <div class="field omni-pill-field">
+                        <label class="sr-only" for="image-quality">Kualitas gambar</label>
+                        <select id="image-quality">
+                          <option value="high">Kualitas Tinggi</option>
+                          <option value="standard" selected>Standar Seimbang</option>
+                          <option value="compact">Kompres Hemat</option>
+                        </select>
+                      </div>
+                    </div>
+                    <button id="process-image" class="button primary omni-submit" type="button" disabled>
+                      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg>
+                      <span class="btn-text">Konversi ke PNG</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- PANEL 3: DOKUMEN -->
+            <div role="tabpanel" id="panel-doc" aria-labelledby="tab-doc" {{PANEL_DOC_ATTR}}>
+              <div class="panel-inner">
+                <div class="omnibox file-box">
+                  <label id="doc-drop-zone" class="drop-zone tool-drop-zone" for="doc-file">
+                    <svg class="upload-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/></svg>
+                    <strong id="doc-file-label">Pilih atau jatuhkan dokumen PDF, Word (.docx), atau TXT</strong>
+                    <span class="muted">PDF ↔ Word (.docx), PDF ke Gambar PNG/JPG/WebP, TXT/MD ke PDF &amp; Word</span>
+                    <input id="doc-file" type="file" accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain">
+                  </label>
+                  <div class="omni-toolbar file-toolbar">
+                    <div class="omni-controls">
+                      <div class="field omni-pill-field">
+                        <label class="sr-only" for="doc-output">Format dokumen tujuan</label>
+                        <span class="pill-dot" aria-hidden="true"></span>
+                        <select id="doc-output">
+                          <option value="docx">Ke Word (.docx)</option>
+                          <option value="pdf">Ke Dokumen PDF</option>
+                          <option value="png">Ke Gambar PNG ( / ZIP)</option>
+                          <option value="jpg">Ke Gambar JPG ( / ZIP)</option>
+                          <option value="webp">Ke Gambar WebP ( / ZIP)</option>
+                          <option value="txt">Ekstrak Teks (.txt)</option>
+                        </select>
+                      </div>
+                      <div class="field omni-pill-field">
+                        <label class="sr-only" for="doc-quality">Kualitas render dokumen</label>
+                        <select id="doc-quality">
+                          <option value="high">Resolusi Tinggi</option>
+                          <option value="standard" selected>Standar</option>
+                          <option value="compact">Ringkas</option>
+                        </select>
+                      </div>
+                    </div>
+                    <button id="process-doc" class="button primary omni-submit" type="button" disabled>
+                      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg>
+                      <span class="btn-text">Konversi ke DOCX</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
         <p id="source-status" class="source-status hidden" role="status" aria-live="polite"><strong id="source-state" class="source-state"></strong><span id="source-message"></span></p>
@@ -98,7 +227,7 @@
         <section id="preview-section" class="preview hidden" aria-live="polite">
           <div id="preview-player" class="preview-player"></div>
           <div class="preview-meta">
-            <div><h2 id="preview-title">Media</h2><p id="preview-details" class="muted">Pratinjau media</p></div>
+            <div><h2 id="preview-title">Media</h2><p id="preview-details" class="muted">Pratinjau berkas</p></div>
             <button id="expand-preview" class="button ghost small-btn" type="button" aria-pressed="false">Perbesar</button>
           </div>
         </section>
@@ -112,10 +241,10 @@
             <path id="l-shape" class="l-shape"/>
             <path id="l-mark" class="l-mark" fill="none" pathLength="1"/>
           </svg>
-          <div class="job-title"><h2 id="job-name">Memproses media</h2><p id="job-status" class="muted">Menunggu proses</p></div>
+          <div class="job-title"><h2 id="job-name">Memproses berkas</h2><p id="job-status" class="muted">Menunggu proses</p></div>
           <span id="job-badge" class="badge">Menunggu</span>
         </div>
-        <ol id="job-steps" class="steps" aria-label="Tahapan"><li data-step="0">Unduh</li><li data-step="1">Konversi</li><li data-step="2">Selesai</li></ol>
+        <ol id="job-steps" class="steps" aria-label="Tahapan"><li data-step="0">Siapkan</li><li data-step="1">Konversi</li><li data-step="2">Selesai</li></ol>
         <div class="progress-track"><div id="progress-bar"></div></div>
         <div class="job-meta"><span id="job-message" class="muted"></span><span class="job-nums"><span id="job-elapsed" class="muted"></span><strong id="job-progress">—</strong></span></div>
         <div class="job-actions"><button id="cancel-job" class="button ghost hidden" type="button"><span class="btn-text">Batalkan</span></button></div>
@@ -127,42 +256,16 @@
           </a>
         </div>
         <p id="job-privacy" class="muted privacy hidden">Hanya kamu yang bisa mengunduh file ini. File dihapus otomatis dari server tidak lama setelah selesai.</p>
-        <!-- IKLAN: hanya dimuat setelah konversi selesai (#job-ad tersembunyi sampai saat itu). Tempel kode iklan di dalam .ad-box.
-             Jangan buat iklan menyerupai tombol Download; itu melanggar kebijakan AdSense. -->
-        <aside id="job-ad" class="ad ad-result hidden" aria-label="Iklan" data-ad-slot="after-convert"><span class="ad-label">Iklan</span><div class="ad-box"><!-- Contoh AdSense:
-          <ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-XXXXXXXXXXXXXXXX" data-ad-slot="0000000000" data-ad-format="auto" data-full-width-responsive="true"></ins>
-          <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
-        --></div></aside>
+        <aside id="job-ad" class="ad ad-result hidden" aria-label="Iklan" data-ad-slot="after-convert"><span class="ad-label">Iklan</span><div class="ad-box"></div></aside>
       </section>
-
-      <details id="upload-details" class="card upload">
-        <summary>Punya file sendiri? Unggah dan konversi</summary>
-        <div class="upload-body">
-          <label id="drop-zone" class="drop-zone" for="media-file">
-            <svg class="upload-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
-            <strong id="file-label">Pilih atau jatuhkan file di sini</strong>
-            <span class="muted">Maksimal 2 GB · video/audio</span>
-            <input id="media-file" type="file" accept="video/*,audio/*">
-          </label>
-          <div class="options">
-            <div class="field"><label for="upload-output">Format</label><select id="upload-output"><option value="mp3">Audio MP3</option><option value="mp4">Video MP4</option></select></div>
-            <div class="field hidden" id="upload-quality-field"><label for="upload-quality">Kualitas</label><select id="upload-quality"><option value="high">Tinggi</option><option value="standard" selected>Standar</option><option value="compact">Kecil</option></select></div>
-            <div class="field" id="upload-bitrate-field"><label for="upload-bitrate">Bitrate</label><select id="upload-bitrate"><option value="128">128 kbps</option><option value="192" selected>192 kbps</option><option value="256">256 kbps</option><option value="320">320 kbps</option></select></div>
-            <button id="process-upload" class="button primary" type="button" disabled>
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg>
-              <span class="btn-text">Konversi ke MP3</span>
-            </button>
-          </div>
-        </div>
-      </details>
     </main>
   </div>
 
   <section class="howto" aria-label="Cara Penggunaan">
     <div class="showcase-head">
       <span class="section-badge">Cara Penggunaan</span>
-      <h2>Tiga langkah mudah dari link atau file video</h2>
-      <p>Mulai dari menempel tautan hingga menyimpan MP3 atau MP4, semuanya selesai dalam hitungan detik tanpa login.</p>
+      <h2>Tiga langkah mudah mengonversi dokumen, gambar, atau media</h2>
+      <p>Pilih tab alat yang kamu butuhkan, unggah berkas atau tempel tautan, lalu unduh hasilnya dalam hitungan detik tanpa perlu daftar akun.</p>
     </div>
 
     <div class="howto-grid">
@@ -171,13 +274,13 @@
           <span class="howto-step">Langkah 01</span>
           <span class="howto-icon" aria-hidden="true">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
-              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
             </svg>
           </span>
         </div>
-        <h3>Tempel Link atau Pilih File</h3>
-        <p>Masukkan tautan YouTube, TikTok, Instagram, Facebook, atau klik <strong>+ Unggah File Lokal</strong> dari perangkatmu.</p>
+        <h3>Pilih Kategori &amp; Sumber Berkas</h3>
+        <p>Gunakan tab <strong>Dokumen</strong> untuk PDF/Word, tab <strong>Gambar</strong> untuk PNG/JPG/WebP/SVG, atau tab <strong>Video &amp; Audio</strong> untuk MP4 dan MP3.</p>
       </article>
 
       <article class="howto-card">
@@ -185,20 +288,15 @@
           <span class="howto-step">Langkah 02</span>
           <span class="howto-icon" aria-hidden="true">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="4" y1="21" x2="4" y2="14"/>
-              <line x1="4" y1="10" x2="4" y2="3"/>
-              <line x1="12" y1="21" x2="12" y2="12"/>
-              <line x1="12" y1="8" x2="12" y2="3"/>
-              <line x1="20" y1="21" x2="20" y2="16"/>
-              <line x1="20" y1="12" x2="20" y2="3"/>
-              <line x1="1" y1="14" x2="7" y2="14"/>
-              <line x1="9" y1="8" x2="15" y2="8"/>
-              <line x1="17" y1="16" x2="23" y2="16"/>
+              <line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/>
+              <line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/>
+              <line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/>
+              <line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>
             </svg>
           </span>
         </div>
-        <h3>Pilih Format &amp; Kualitas</h3>
-        <p>Tentukan format <strong>Video (MP4)</strong> hingga resolusi HD atau ekstrak ke <strong>Audio (MP3)</strong> jernih hingga 320 kbps.</p>
+        <h3>Atur Format &amp; Kualitas</h3>
+        <p>Tentukan ekstensi tujuan—seperti <strong>DOCX, PDF, WebP, PNG, SVG, MP4,</strong> atau <strong>MP3</strong>—lengkap dengan pilihan kualitas tinggi atau kompres hemat.</p>
       </article>
 
       <article class="howto-card">
@@ -207,84 +305,101 @@
           <span class="howto-icon" aria-hidden="true">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-              <polyline points="7 10 12 15 17 10"/>
-              <line x1="12" y1="15" x2="12" y2="3"/>
+              <polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
             </svg>
           </span>
         </div>
         <h3>Langsung Download di Browser</h3>
-        <p>Klik <strong>Proses media</strong> — tautan terbaca dalam hitungan detik dan file langsung terunduh otomatis lewat browser tanpa menunggu lama.</p>
+        <p>Klik tombol konversi dan file hasil akan langsung terunduh lewat browsermu. Berkas sementara otomatis dihapus dari server setelah selesai.</p>
       </article>
     </div>
   </section>
 
   <section class="showcase" aria-label="Fitur dan Keunggulan Layanan">
     <div class="showcase-head">
-      <span class="section-badge">Keunggulan</span>
+      <span class="section-badge">Alat &amp; Keunggulan</span>
       <h2>Dirancang untuk konversi cepat, jernih, dan privat</h2>
-      <p>Mulai dari klip pendek hingga video berdurasi panjang, semua proses berjalan cepat, aman, dan tanpa perlu membuat akun.</p>
+      <p>Satu platform produktivitas untuk dokumen kerja, aset gambar desain web, hingga berkas video dan audio berdurasi panjang.</p>
     </div>
 
-    <div class="showcase-strip">
-      <div class="spec-card">
-        <h4>Format Fleksibel</h4>
-        <p>Simpan sebagai video <strong>MP4</strong> jernih hingga 1080p atau musik <strong>MP3</strong> hingga 320 kbps.</p>
-      </div>
-      <div class="spec-card">
-        <h4>Cepat &amp; Stabil</h4>
-        <p>Performa pemrosesan yang responsif untuk klip singkat maupun file berdurasi panjang.</p>
-      </div>
-      <div class="spec-card">
-        <h4>Gratis &amp; Privat</h4>
-        <p>Langsung pakai tanpa daftar akun, bebas riwayat publik, dan pembersihan otomatis.</p>
-      </div>
+    <div class="tool-grid" aria-label="Daftar alat konversi populer">
+      <a class="tool-card" href="/pdf-ke-word">
+        <span class="tool-tag">Dokumen</span>
+        <h3>PDF ke Word (.docx)</h3>
+        <p>Ubah berkas PDF menjadi dokumen Word yang mudah diedit ulang paragraf dan tabelnya.</p>
+      </a>
+      <a class="tool-card" href="/word-ke-pdf">
+        <span class="tool-tag">Dokumen</span>
+        <h3>Word (.docx) ke PDF</h3>
+        <p>Simpan laporan atau surat Word ke halaman PDF A4 rapi tanpa pergeseran tata letak.</p>
+      </a>
+      <a class="tool-card" href="/konverter-gambar">
+        <span class="tool-tag">Gambar</span>
+        <h3>PNG, JPG &amp; WebP Converter</h3>
+        <p>Optimalkan gambar untuk situs web atau desain dengan konversi cepat antar PNG, JPG, WebP, dan ICO.</p>
+      </a>
+      <a class="tool-card" href="/svg-ke-png">
+        <span class="tool-tag">Vektor</span>
+        <h3>SVG ke PNG &amp; PDF</h3>
+        <p>Render ikon dan logo vektor SVG menjadi PNG transparan beresolusi tajam atau PDF vektor.</p>
+      </a>
+      <a class="tool-card" href="/mp4-ke-mp3">
+        <span class="tool-tag">Audio</span>
+        <h3>MP4 ke MP3 (128–320 kbps)</h3>
+        <p>Ekstrak jalur suara dari rekaman video ke format MP3 jernih untuk didengarkan kapan saja.</p>
+      </a>
+      <a class="tool-card" href="/video-ke-musik">
+        <span class="tool-tag">Media</span>
+        <h3>Konverter Video &amp; Audio</h3>
+        <p>Dukung berkas lokal hingga 2 GB dan durasi hingga 6 jam ke standar MP4 H.264 maupun MP3.</p>
+      </a>
     </div>
 
     <div class="guide-section" aria-label="Panduan Format dan Kualitas">
       <div class="guide-head">
-        <h2>Panduan Memilih Format &amp; Kualitas Output</h2>
-        <p>Setiap kebutuhan mendengarkan atau menonton memiliki setelan ideal. Gunakan tabel berikut sebagai acuan sebelum memulai konversi agar ukuran file dan kejernihannya sesuai perangkatmu.</p>
+        <h2>Panduan Memilih Format Dokumen, Gambar &amp; Media</h2>
+        <p>Setiap format berkas memiliki keunggulan tersendiri. Gunakan ringkasan berikut untuk menentukan format keluaran yang paling sesuai dengan kebutuhanmu.</p>
       </div>
 
       <div class="spec-table-wrap">
         <table class="spec-table">
           <thead>
             <tr>
-              <th>Format &amp; Setelan</th>
-              <th>Perkiraan Ukuran</th>
+              <th>Kategori &amp; Format</th>
+              <th>Karakteristik Utama</th>
               <th>Kegunaan Terbaik</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td><strong>Audio MP3 · 128 kbps</strong></td>
-              <td>± 0,9 MB / menit</td>
-              <td>Podcast, ceramah, rekaman kuliah, atau memo suara agar hemat penyimpanan HP.</td>
+              <td><strong>Dokumen · Word (.docx)</strong></td>
+              <td>Teks &amp; tabel dapat diedit</td>
+              <td>Merevisi isi laporan, makalah, kontrak, atau formulir dari berkas PDF.</td>
             </tr>
             <tr>
-              <td><strong>Audio MP3 · 192 kbps</strong></td>
-              <td>± 1,4 MB / menit</td>
-              <td>Pilihan seimbang untuk mendengarkan musik harian dengan kualitas jernih di earphone.</td>
+              <td><strong>Dokumen · PDF</strong></td>
+              <td>Tata letak terkunci &amp; siap cetak</td>
+              <td>Mengirim CV, invoice, skripsi, atau menggabungkan gambar menjadi dokumen resmi.</td>
             </tr>
             <tr>
-              <td><strong>Audio MP3 · 256–320 kbps</strong></td>
-              <td>± 1,9–2,4 MB / menit</td>
-              <td>Detail vokal dan instrumen maksimal untuk speaker, headset studio, atau arsip musik.</td>
+              <td><strong>Gambar · WebP &amp; PNG</strong></td>
+              <td>Mendukung latar transparan</td>
+              <td>WebP menghemat ukuran gambar website 30%+; PNG menjaga ketajaman logo dan teks.</td>
             </tr>
             <tr>
-              <td><strong>Video MP4 · 480p (Hemat)</strong></td>
-              <td>Ringan &amp; cepat</td>
-              <td>Ideal untuk koneksi seluler terbatas dan pemutaran di layar smartphone kecil.</td>
+              <td><strong>Gambar · JPG, SVG &amp; ICO</strong></td>
+              <td>Foto, vektor &amp; ikon web</td>
+              <td>JPG untuk kompatibilitas foto universal, SVG untuk grafik skala bebas, ICO untuk favicon.</td>
             </tr>
             <tr>
-              <td><strong>Video MP4 · 720p (Standar HD)</strong></td>
-              <td>Seimbang</td>
-              <td>Resolusi HD tajam untuk ditonton di ponsel modern, tablet, maupun laptop.</td>
+              <td><strong>Audio · MP3 (128–320 kbps)</strong></td>
+              <td>± 0,9–2,4 MB / menit</td>
+              <td>128 kbps hemat untuk podcast/rekaman kuliah; 192–320 kbps jernih untuk musik.</td>
             </tr>
             <tr>
-              <td><strong>Video MP4 · 1080p (Full HD)</strong></td>
-              <td>Ketajaman tinggi</td>
-              <td>Cocok untuk layar monitor besar, TV, presentasi, atau materi editing ulang.</td>
+              <td><strong>Video · MP4 (480p–1080p)</strong></td>
+              <td>Codec H.264 + AAC universal</td>
+              <td>Lancar diputar di semua smartphone Android, iPhone, laptop, maupun Smart TV.</td>
             </tr>
           </tbody>
         </table>
@@ -292,12 +407,12 @@
 
       <div class="guide-tips">
         <div class="guide-tip-card">
-          <h3>Dukungan File Lokal hingga 2 GB</h3>
-          <p>Selain tautan online, kamu bisa mengunggah file video atau audio dari perangkat sendiri dalam format <strong>MP4, MKV, MOV, WebM, AVI, MP3, M4A, WAV, OGG, FLAC,</strong> dan <strong>AAC</strong> dengan durasi hingga 6 jam.</p>
+          <h3>Privasi Sesi &amp; Pembersihan Otomatis</h3>
+          <p>Setiap berkas yang diunggah diproses secara terisolasi menggunakan pengenal sesi browser milikmu sendiri tanpa riwayat publik, lalu otomatis dihapus secara berkala dari server.</p>
         </div>
         <div class="guide-tip-card">
-          <h3>Baca Panduan Lengkap</h3>
-          <p>Ingin tahu perbedaan detail antara MP3 dan MP4, cara mengatasi video yang tidak bersuara di HP, atau tips menghemat kuota? Kunjungi halaman <a href="/panduan-konversi">Panduan Konversi</a> dan <a href="/panduan-bitrate-mp3">Panduan Bitrate MP3</a>.</p>
+          <h3>Pelajari Panduan Selengkapnya</h3>
+          <p>Baca artikel mendalam kami di <a href="/panduan-konversi">Panduan Konversi Lengkap</a>, <a href="/panduan-dokumen-dan-gambar">Panduan Dokumen &amp; Gambar</a>, serta <a href="/panduan-bitrate-mp3">Panduan Bitrate Audio &amp; Video</a>.</p>
         </div>
       </div>
     </div>
@@ -305,33 +420,29 @@
     <div class="faq-section" aria-label="Pertanyaan yang Sering Diajukan">
       <div class="guide-head">
         <h2>Pertanyaan yang Sering Diajukan (FAQ)</h2>
-        <p>Informasi penting seputar keamanan file, batas ukuran, dan kompatibilitas perangkat di zeConvert.</p>
+        <p>Jawaban cepat atas pertanyaan umum seputar konversi dokumen PDF/Word, gambar, dan media di zeConvert.</p>
       </div>
 
       <div class="faq-list">
         <details class="faq-item">
-          <summary>Apakah zeConvert gratis dan harus membuat akun terlebih dahulu?</summary>
-          <p>Seluruh fitur konversi di zeConvert dapat digunakan secara gratis tanpa registrasi, tanpa login, dan tanpa perlu memasang ekstensi tambahan di browser.</p>
+          <summary>Apakah konversi PDF ke Word, Gambar, dan Video di zeConvert benar-benar gratis?</summary>
+          <p>Ya, semua alat konversi dokumen, gambar, video, dan audio di zeConvert dapat digunakan gratis tanpa registrasi akun dan tanpa watermark tambahan pada dokumenmu.</p>
         </details>
         <details class="faq-item">
-          <summary>Berapa batas maksimal ukuran file dan durasi video yang didukung?</summary>
-          <p>Kamu dapat mengunggah atau memproses media hingga ukuran <strong>2 GB</strong> dan durasi hingga <strong>6 jam</strong>. Untuk video berdurasi panjang di atas 1 jam, gunakan kualitas 720p atau MP3 192 kbps agar proses tetap ringan dan cepat.</p>
+          <summary>Bagaimana hasil konversi jika PDF saya memiliki banyak halaman?</summary>
+          <p>Saat diubah ke <strong>Word (.docx)</strong>, seluruh halaman (hingga 200 halaman) digabung utuh dalam satu dokumen Word. Saat diubah ke <strong>PNG/JPG/WebP</strong>, PDF lebih dari 1 halaman otomatis dikemas ke dalam satu file <code>.zip</code> berurutan.</p>
         </details>
         <details class="faq-item">
-          <summary>Apakah file yang saya proses tersimpan atau bisa dilihat orang lain?</summary>
-          <p>Tidak. zeConvert tidak memiliki daftar riwayat publik. Akses pekerjaan dikunci ke sesi browser milikmu sendiri, dan seluruh berkas sementara otomatis dihapus dari server setelah selesai.</p>
+          <summary>Apakah latar transparan tetap terjaga saat mengubah SVG atau PNG ke WebP?</summary>
+          <p>Tetap terjaga. Konversi antar format yang mendukung kanal alfa (<strong>SVG, PNG, WebP,</strong> dan <strong>ICO</strong>) mempertahankan transparansi latar belakang. Untuk format tanpa transparansi seperti JPG dan PDF, latar otomatis diratakan menjadi putih bersih.</p>
         </details>
         <details class="faq-item">
-          <summary>Mengapa bitrate MP3 192 kbps atau 320 kbps disarankan untuk musik?</summary>
-          <p>Bitrate menentukan seberapa banyak detail suara yang dipertahankan. Untuk ucapan seperti podcast, 128 kbps sudah cukup jelas. Namun untuk musik dengan banyak instrumen, 192 kbps hingga 320 kbps menjaga frekuensi tinggi dan bass tetap bersih.</p>
+          <summary>Apakah dokumen kerja atau foto pribadi saya aman?</summary>
+          <p>Aman. zeConvert tidak mempublikasikan berkas pengguna dan tidak membagikan isi file ke pihak ketiga. Hanya sesi browsermu yang memiliki akses unduh, dan berkas sementara dihapus otomatis dari server.</p>
         </details>
         <details class="faq-item">
-          <summary>Apakah bisa dipakai di HP Android, iPhone, dan PC?</summary>
-          <p>Ya, zeConvert berjalan sepenuhnya melalui browser modern seperti Chrome, Safari, Edge, dan Firefox di Android, iOS, Windows, maupun macOS.</p>
-        </details>
-        <details class="faq-item">
-          <summary>Konten apa saja yang diperbolehkan untuk dikonversi?</summary>
-          <p>Gunakan layanan ini hanya untuk video atau audio yang kamu miliki sendiri, rekaman pribadi, konten berlisensi bebas, atau materi yang secara sah diizinkan oleh pemilik hak cipta.</p>
+          <summary>Berapa batas ukuran berkas yang bisa diunggah?</summary>
+          <p>Kamu dapat mengunggah berkas hingga <strong>2 GB</strong> per proses, baik dari HP Android, iPhone, tablet, maupun komputer Windows dan macOS.</p>
         </details>
       </div>
     </div>
@@ -339,7 +450,7 @@
     <div class="extra-docs">{{EXTRA}}</div>
   </section>
 
-  <footer>{{NAV}}<p>Gunakan hanya untuk konten yang kamu miliki atau boleh kamu simpan.</p></footer>
+  <footer>{{NAV}}<p>Gunakan hanya untuk berkas dan konten yang kamu miliki atau berhak kamu proses.</p></footer>
 </div>
 </body>
 </html>

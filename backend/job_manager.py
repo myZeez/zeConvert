@@ -6,6 +6,7 @@ import uuid
 from pathlib import Path
 
 from .config import JOB_TTL_SECONDS, MAX_CONCURRENT_JOBS, OUTPUT_DIR, UPLOAD_DIR
+from .file_converter import process_file_conversion
 from .media_processor import process_media
 
 logger = logging.getLogger("putarvideo.jobs")
@@ -72,6 +73,31 @@ async def run_job(job_id: str, input_path: Path) -> None:
 def start_job(job: dict, input_path: Path) -> None:
     job["_input_path"] = str(input_path)
     TASKS[job["id"]] = asyncio.create_task(run_job(job["id"], input_path))
+
+
+async def run_file_job(job_id: str, input_path: Path) -> None:
+    job = JOBS[job_id]
+    async with SLOTS:
+        try:
+            await process_file_conversion(job_id, input_path)
+        except asyncio.CancelledError:
+            update_job(job_id, status="canceled", stage="Dibatalkan", progress=None, message="Pekerjaan dibatalkan.")
+            raise
+        except Exception as error:
+            logger.exception("File conversion failed for job %s", job_id)
+            output_path = job.get("_output_path")
+            if output_path:
+                Path(output_path).unlink(missing_ok=True)
+            message = str(error) if isinstance(error, RuntimeError) else "Konversi berkas gagal karena kesalahan internal."
+            update_job(job_id, status="failed", stage="Gagal", message=message or "Konversi berkas gagal.")
+        finally:
+            input_path.unlink(missing_ok=True)
+
+
+def start_file_job(job: dict, input_path: Path, input_ext: str) -> None:
+    job["_input_path"] = str(input_path)
+    job["_input_ext"] = input_ext.lower()
+    TASKS[job["id"]] = asyncio.create_task(run_file_job(job["id"], input_path))
 
 
 async def cancel_job(job_id: str) -> bool:

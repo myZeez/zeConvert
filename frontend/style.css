@@ -146,7 +146,7 @@ select:focus-visible {
   font-size: 0.86rem;
 }
 
-.top-nav { display: flex; align-items: center; gap: 6px; }
+.top-nav, .top-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 13.5px; }
 .top-link {
   padding: 6px 12px;
   border-radius: 999px;
@@ -157,6 +157,63 @@ select:focus-visible {
 .top-link:hover {
   color: var(--text);
   background: rgba(148, 163, 184, 0.12);
+}
+
+/* Converter Category Tabs (modern focusgroup + hidden=until-found) */
+.converter-tabs { width: 100%; }
+.mode-tablist {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: inline proximity;
+  scroll-padding-inline: 16px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 16px;
+}
+.mode-tablist::-webkit-scrollbar { display: none; }
+
+.mode-tab {
+  position: relative;
+  flex: none;
+  scroll-snap-align: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 150ms ease-out;
+}
+.mode-tab .icon { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.mode-tab:hover { color: var(--text); }
+.mode-tab[aria-selected="true"] {
+  color: var(--accent);
+}
+.mode-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 3px solid var(--accent);
+}
+
+/* No box styles or gap on [role="tabpanel"] so hidden="until-found" leaves zero empty strip */
+.mode-panels { display: block; }
+.mode-panels > [role="tabpanel"] { margin: 0; padding: 0; border: 0; background: none; }
+
+.file-box .tool-drop-zone {
+  margin-top: 0;
+  min-height: 136px;
+}
+.file-toolbar {
+  margin-top: 12px;
 }
 
 /* Ad slots */
@@ -902,6 +959,55 @@ input::placeholder { color: var(--faint); }
 }
 .spec-card strong { color: #e2e8f0; }
 
+/* Tool Directory Cards */
+.tool-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.showcase a.tool-card {
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: linear-gradient(180deg, rgba(19, 28, 49, 0.72) 0%, rgba(11, 17, 32, 0.85) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  color: inherit;
+  text-decoration: none;
+  transition: transform 180ms var(--ease), border-color 180ms ease-out, background-color 180ms ease-out;
+}
+.showcase a.tool-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(56, 189, 248, 0.4);
+  background: linear-gradient(180deg, rgba(21, 31, 54, 0.88) 0%, rgba(13, 20, 38, 0.94) 100%);
+}
+.tool-tag {
+  align-self: flex-start;
+  padding: 3px 10px;
+  margin-bottom: 10px;
+  border: 1px solid rgba(52, 211, 153, 0.28);
+  border-radius: 999px;
+  background: rgba(52, 211, 153, 0.1);
+  color: var(--green);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.tool-card h3 {
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.tool-card p {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
 /* Editorial Guide, Format Table & FAQ */
 .guide-section,
 .faq-section {
@@ -1073,6 +1179,7 @@ footer {
   .page { width: min(100% - 24px, 1200px); }
   .howto-grid { grid-template-columns: 1fr; }
   .showcase-strip { grid-template-columns: 1fr; }
+  .tool-grid { grid-template-columns: 1fr; }
   .guide-tips { grid-template-columns: 1fr; }
   .guide-section, .faq-section { padding: 18px; }
 }

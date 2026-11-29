@@ -2,7 +2,7 @@ FROM python:3.12-slim
 
 # ffmpeg untuk konversi, nodejs dipakai yt-dlp untuk ekstraksi YouTube
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg nodejs ca-certificates \
+    && apt-get install -y --no-install-recommends ffmpeg nodejs ca-certificates fonts-dejavu-core libglib2.0-0 libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
