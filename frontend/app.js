@@ -814,6 +814,8 @@ uploadButton?.addEventListener('click', async () => {
   finally { uploadButton.disabled = false; updateUploadOutput(); }
 });
 
+let resultBlobUrl = null;
+
 async function submitFileConversion(file, outputVal, qualityVal, buttonEl, restoreLabelFn) {
   if (!file || !buttonEl) return;
   buttonEl.disabled = true;
@@ -823,10 +825,36 @@ async function submitFileConversion(file, outputVal, qualityVal, buttonEl, resto
     form.append('file', file);
     form.append('output', outputVal);
     form.append('quality', qualityVal);
-    const response = await fetch('/api/jobs/file', { method: 'POST', body: form });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(errorText(data.detail, 'Konversi berkas gagal.'));
-    await watchJob(data, { autoDownload: true });
+    const response = await fetch('/api/convert/file', { method: 'POST', body: form });
+    if (response.status === 413) {
+      throw new Error('Ukuran file melebihi batas upload server (maksimal 4,5 MB pada paket gratis Vercel).');
+    }
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(errorText(data.detail, 'Konversi berkas gagal.'));
+    }
+    const blob = await response.blob();
+    const rawName = response.headers.get('X-Output-Name');
+    const outputKind = response.headers.get('X-Output-Kind') || outputVal;
+    const outputName = rawName ? decodeURIComponent(rawName) : `${file.name.replace(/\.[^.]+$/, '')}.${outputKind}`;
+    if (resultBlobUrl) URL.revokeObjectURL(resultBlobUrl);
+    resultBlobUrl = URL.createObjectURL(blob);
+    const nowSec = Date.now() / 1000;
+    showJob({
+      id: `local-${Math.round(nowSec * 1000)}`,
+      filename: file.name,
+      output_name: outputName,
+      output_kind: outputKind,
+      output_size: blob.size,
+      download_url: resultBlobUrl,
+      status: 'completed',
+      stage: 'Selesai',
+      progress: 100,
+      message: 'Konversi selesai dan langsung diunduh lewat browser.',
+      created_at: nowSec,
+      updated_at: nowSec,
+    });
+    triggerBrowserDownload(resultBlobUrl, outputName);
   } catch (error) {
     showStatus(error.message, 'error');
   } finally {

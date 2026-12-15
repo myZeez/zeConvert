@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .config import FFMPEG, FRONTEND_DIR, MAX_ACTIVE_JOBS, MAX_ACTIVE_PREVIEWS, MAX_REMOTE_BYTES, MAX_UPLOAD_BYTES, OUTPUT_DIR, PREVIEW_TTL_SECONDS, UPLOAD_DIR, YT_DLP_ENABLED
-from .file_converter import MIME_TYPES, allowed_outputs_for_ext
+from .file_converter import DOC_INPUT_EXTS, IMAGE_INPUT_EXTS, MIME_TYPES, _convert_document_sync, _convert_image_sync, allowed_outputs_for_ext, clean_stem
 from .job_manager import JOBS, OWNER, TASKS, cancel_job, cleanup_expired, create_job, delete_job, public_job, run_job, start_file_job, start_job, update_job
 from .media_processor import probe
 from .providers import classify_url
@@ -399,6 +399,66 @@ def _purge_expired_streams() -> None:
             STREAM_TOKENS.pop(token, None)
 
 
+async def _resolve_quick_plan(url_value: str, output: str, quality: str, bitrate: int) -> dict:
+    resolution = classify_url(url_value)
+    provider = get_platform_provider(url_value)
+
+    if YT_DLP_ENABLED and provider is not None and resolution.status != "invalid_url" and not graph_configured(provider):
+        try:
+            return await ytdlp.resolve_stream_plan(url_value, output, quality, bitrate)
+        except RuntimeError as error:
+            raise HTTPException(422, {"code": "stream_unavailable", "message": str(error), "next_step": "Periksa tautan atau unggah file langsung."})
+
+    platform_info = await inspect_platform_source(url_value)
+    if platform_info is not None:
+        direct_url = platform_info.get("_media_url")
+        if not direct_url:
+            raise HTTPException(422, {"code": platform_info.get("status", "embed_only"), "message": platform_info.get("message"), "next_step": platform_info.get("next_step")})
+        target_url = validate_public_url(direct_url)
+        info = {"mime_type": platform_info.get("mime_type") or "video/mp4", "size": platform_info.get("size")}
+        title = str(platform_info.get("title") or f"Video {provider.name if provider else 'Media'}")
+        author = platform_info.get("author")
+        duration = platform_info.get("duration")
+        thumbnail = platform_info.get("thumbnail")
+    else:
+        if not resolution.can_process:
+            raise HTTPException(422, {"code": resolution.status, "message": resolution.message, "next_step": resolution.next_step})
+        target_url = validate_public_url(url_value)
+        info = await inspect_direct_media(target_url)
+        title = Path(urlparse(target_url).path).name or "media"
+        author = None
+        duration = None
+        thumbnail = None
+
+    output_name = ytdlp.safe_filename(title, output)
+    if output == "mp3" and info.get("mime_type") != "audio/mpeg":
+        return {
+            "mode": "ffmpeg_mp3",
+            "input_url": target_url,
+            "headers": {},
+            "bitrate": bitrate,
+            "output_name": output_name,
+            "media_type": "audio/mpeg",
+            "filesize": None,
+            "title": title,
+            "author": author,
+            "duration": duration,
+            "thumbnail": thumbnail,
+        }
+    return {
+        "mode": "direct_proxy",
+        "direct_url": target_url,
+        "headers": {},
+        "filesize": info.get("size"),
+        "output_name": output_name,
+        "media_type": "audio/mpeg" if output == "mp3" else "video/mp4",
+        "title": title,
+        "author": author,
+        "duration": duration,
+        "thumbnail": thumbnail,
+    }
+
+
 @app.post("/api/media/quick")
 async def quick_media(request: UrlJobRequest):
     """Extract direct stream URLs in-memory for instant Chrome download without pre-saving on disk."""
@@ -409,72 +469,15 @@ async def quick_media(request: UrlJobRequest):
         raise HTTPException(400, "Masukkan tautan media yang valid.")
 
     _purge_expired_streams()
-    resolution = classify_url(url_value)
-    provider = get_platform_provider(url_value)
-    plan: dict | None = None
-
-    if YT_DLP_ENABLED and provider is not None and resolution.status != "invalid_url" and not graph_configured(provider):
-        try:
-            plan = await ytdlp.resolve_stream_plan(url_value, request.output, request.quality, request.bitrate)
-        except RuntimeError as error:
-            raise HTTPException(422, {"code": "stream_unavailable", "message": str(error), "next_step": "Periksa tautan atau unggah file langsung."})
-    else:
-        platform_info = await inspect_platform_source(url_value)
-        if platform_info is not None:
-            direct_url = platform_info.get("_media_url")
-            if not direct_url:
-                raise HTTPException(422, {"code": platform_info.get("status", "embed_only"), "message": platform_info.get("message"), "next_step": platform_info.get("next_step")})
-            target_url = validate_public_url(direct_url)
-            info = {"mime_type": platform_info.get("mime_type") or "video/mp4", "size": platform_info.get("size")}
-            title = str(platform_info.get("title") or f"Video {provider.name if provider else 'Media'}")
-            author = platform_info.get("author")
-            duration = platform_info.get("duration")
-            thumbnail = platform_info.get("thumbnail")
-        else:
-            if not resolution.can_process:
-                raise HTTPException(422, {"code": resolution.status, "message": resolution.message, "next_step": resolution.next_step})
-            target_url = validate_public_url(url_value)
-            info = await inspect_direct_media(target_url)
-            title = Path(urlparse(target_url).path).name or "media"
-            author = None
-            duration = None
-            thumbnail = None
-
-        output_name = ytdlp.safe_filename(title, request.output)
-        if request.output == "mp3" and info.get("mime_type") != "audio/mpeg":
-            plan = {
-                "mode": "ffmpeg_mp3",
-                "input_url": target_url,
-                "headers": {},
-                "bitrate": request.bitrate,
-                "output_name": output_name,
-                "media_type": "audio/mpeg",
-                "filesize": None,
-                "title": title,
-                "author": author,
-                "duration": duration,
-                "thumbnail": thumbnail,
-            }
-        else:
-            plan = {
-                "mode": "direct_proxy",
-                "direct_url": target_url,
-                "headers": {},
-                "filesize": info.get("size"),
-                "output_name": output_name,
-                "media_type": "audio/mpeg" if request.output == "mp3" else "video/mp4",
-                "title": title,
-                "author": author,
-                "duration": duration,
-                "thumbnail": thumbnail,
-            }
+    plan = await _resolve_quick_plan(url_value, request.output, request.quality, request.bitrate)
 
     token = uuid.uuid4().hex
     STREAM_TOKENS[token] = {**plan, "expires_at": time.time() + 1800}
+    query = f"url={quote(url_value, safe='')}&output={request.output}&quality={request.quality}&bitrate={request.bitrate}"
     return {
         "status": "ready",
         "token": token,
-        "download_url": f"/api/stream/{token}",
+        "download_url": f"/api/stream/{token}?{query}",
         "title": plan["title"],
         "author": plan.get("author"),
         "duration": plan.get("duration"),
@@ -532,12 +535,15 @@ async def _stream_ffmpeg_pipe(cmd: list[str], media_type: str, headers: dict[str
 
 
 @app.get("/api/stream/{token}")
-async def stream_media(token: str):
+async def stream_media(token: str, url: str | None = None, output: str = "mp4", quality: str = "standard", bitrate: int = 192):
     """Stream extracted media directly to browser with Content-Disposition attachment."""
     _purge_expired_streams()
     plan = STREAM_TOKENS.get(token)
     if not plan:
-        raise HTTPException(404, "Tautan unduhan sudah kedaluwarsa. Silakan proses ulang link.")
+        if url and output in {"mp4", "mp3"} and quality in {"high", "standard", "compact"} and bitrate in {128, 192, 256, 320}:
+            plan = await _resolve_quick_plan(url.strip(), output, quality, bitrate)
+        else:
+            raise HTTPException(404, "Tautan unduhan sudah kedaluwarsa. Silakan proses ulang link.")
 
     headers = {
         "Content-Disposition": _content_disposition(plan["output_name"]),
@@ -739,6 +745,93 @@ async def convert_file_job(file: UploadFile = File(...), output: str = Form(...)
         raise HTTPException(400, "File kosong.")
     start_file_job(job, input_path, ext)
     return public_job(job)
+
+
+@app.post("/api/convert/file")
+async def convert_file_stateless(file: UploadFile = File(...), output: str = Form(...), quality: str = Form("standard")):
+    """Stateless single-request image/document conversion for serverless environments."""
+    if quality not in {"high", "standard", "compact"}:
+        raise HTTPException(400, "Kualitas konversi tidak didukung.")
+    if not file.filename or Path(file.filename).name != file.filename:
+        raise HTTPException(400, "Nama file tidak valid.")
+    ext = Path(file.filename).suffix.lower()
+    allowed = allowed_outputs_for_ext(ext)
+    if not allowed:
+        raise HTTPException(400, f"Format berkas '{ext or 'tanpa ekstensi'}' belum didukung.")
+    target = output.strip().lower()
+    if target not in allowed:
+        allowed_label = ", ".join(sorted(x.upper() for x in allowed))
+        raise HTTPException(400, f"Berkas {ext.upper()} hanya dapat dikonversi ke: {allowed_label}.")
+
+    req_id = uuid.uuid4().hex
+    input_path = UPLOAD_DIR / f"{req_id}{ext}"
+    output_base = OUTPUT_DIR / req_id
+    total = 0
+    try:
+        with input_path.open("wb") as dest:
+            while chunk := await file.read(1024 * 256):
+                total += len(chunk)
+                if total > MAX_UPLOAD_BYTES:
+                    raise HTTPException(413, f"File melebihi batas upload {MAX_UPLOAD_BYTES // (1024 * 1024)} MB.")
+                dest.write(chunk)
+    except Exception:
+        input_path.unlink(missing_ok=True)
+        raise
+    finally:
+        await file.close()
+
+    if total == 0:
+        input_path.unlink(missing_ok=True)
+        raise HTTPException(400, "File kosong.")
+
+    final_path: Path | None = None
+    try:
+        if ext in IMAGE_INPUT_EXTS:
+            final_path, actual_ext = await asyncio.to_thread(_convert_image_sync, input_path, ext, output_base, target, quality)
+        elif ext in DOC_INPUT_EXTS:
+            final_path, actual_ext = await asyncio.to_thread(_convert_document_sync, input_path, ext, output_base, target, quality, None)
+        else:
+            raise HTTPException(400, f"Format berkas '{ext}' belum didukung.")
+    except RuntimeError as error:
+        input_path.unlink(missing_ok=True)
+        if final_path:
+            final_path.unlink(missing_ok=True)
+        raise HTTPException(422, str(error))
+    except Exception:
+        input_path.unlink(missing_ok=True)
+        if final_path:
+            final_path.unlink(missing_ok=True)
+        raise HTTPException(500, "Konversi berkas gagal diproses.")
+    finally:
+        input_path.unlink(missing_ok=True)
+
+    if not final_path or not final_path.is_file() or final_path.stat().st_size == 0:
+        if final_path:
+            final_path.unlink(missing_ok=True)
+        raise HTTPException(500, "Gagal menghasilkan file keluaran.")
+
+    output_name = f"{clean_stem(file.filename)}.{actual_ext}"
+    output_size = final_path.stat().st_size
+    media_type = MIME_TYPES.get(actual_ext, "application/octet-stream")
+    headers = {
+        "Content-Disposition": _content_disposition(output_name),
+        "Content-Length": str(output_size),
+        "X-Output-Name": quote(output_name),
+        "X-Output-Size": str(output_size),
+        "X-Output-Kind": actual_ext,
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+    }
+
+    async def iter_output():
+        try:
+            with final_path.open("rb") as src:
+                while chunk := src.read(256 * 1024):
+                    yield chunk
+        finally:
+            final_path.unlink(missing_ok=True)
+
+    return StreamingResponse(iter_output(), media_type=media_type, headers=headers)
 
 
 @app.post("/api/jobs/download", status_code=202)

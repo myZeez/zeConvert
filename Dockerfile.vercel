@@ -1,0 +1,25 @@
+FROM python:3.12-slim
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg nodejs ca-certificates fonts-dejavu-core libglib2.0-0 libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY backend/requirements.txt backend/requirements.txt
+RUN pip install --no-cache-dir -r backend/requirements.txt
+
+COPY backend backend
+COPY frontend frontend
+
+ENV STORAGE_DIR=/tmp/zeconvert
+ENV VERCEL=1
+ENV PORT=80
+ENV YT_DLP_ENABLED=true
+ENV MAX_CONCURRENT_JOBS=2
+ENV MAX_MEDIA_SECONDS=21600
+
+RUN useradd -m app && mkdir -p /tmp/zeconvert && chown -R app /tmp/zeconvert
+USER app
+
+EXPOSE 80
+CMD ["sh", "-c", "python -m uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-80} --proxy-headers --forwarded-allow-ips '*'"]

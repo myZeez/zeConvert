@@ -5,7 +5,9 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 FRONTEND_DIR = ROOT / "frontend"
-storage_setting = Path(os.getenv("STORAGE_DIR", str(ROOT / "storage")))
+IS_VERCEL = bool(os.getenv("VERCEL"))
+default_storage = "/tmp/zeconvert" if IS_VERCEL else str(ROOT / "storage")
+storage_setting = Path(os.getenv("STORAGE_DIR", default_storage))
 STORAGE_DIR = (ROOT / storage_setting).resolve() if not storage_setting.is_absolute() else storage_setting.resolve()
 UPLOAD_DIR = STORAGE_DIR / "uploads"
 OUTPUT_DIR = STORAGE_DIR / "outputs"

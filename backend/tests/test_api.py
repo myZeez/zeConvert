@@ -704,3 +704,52 @@ def test_document_conversions_docx_pdf_roundtrip_and_multipage_zip(client, tmp_p
     zip_bytes = client.get(f"/api/jobs/{zip_job['id']}/download").content
     with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
         assert sorted(zf.namelist()) == ["halaman-001.png", "halaman-002.png"]
+
+
+def test_stateless_convert_file_and_cold_stream_fallback(client, monkeypatch, tmp_path):
+    from PIL import Image
+    import docx
+
+    src_png = tmp_path / "stateless.png"
+    Image.new("RGBA", (64, 64), (52, 211, 153, 255)).save(src_png, format="PNG")
+    with src_png.open("rb") as fh:
+        res = client.post("/api/convert/file", files={"file": ("stateless.png", fh, "image/png")}, data={"output": "webp", "quality": "standard"})
+    assert res.status_code == 200, res.text
+    assert res.headers.get("content-type", "").startswith("image/webp")
+    assert res.headers.get("x-output-name") == "stateless.webp"
+    assert len(res.content) > 20
+
+    doc_path = tmp_path / "stateless.docx"
+    d = docx.Document()
+    d.add_paragraph("Stateless Vercel PDF test")
+    d.save(str(doc_path))
+    with doc_path.open("rb") as fh:
+        pdf_res = client.post("/api/convert/file", files={"file": ("stateless.docx", fh, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")}, data={"output": "pdf"})
+    assert pdf_res.status_code == 200, pdf_res.text
+    assert pdf_res.content.startswith(b"%PDF-")
+
+    if media_tools_available():
+        sample = tmp_path / "cold-stream.mp4"
+        make_sample_video(sample)
+
+        async def fake_plan(url: str, kind: str, quality: str = "standard", bitrate: int = 192) -> dict:
+            return {
+                "mode": "ffmpeg_mp3",
+                "input_url": str(sample),
+                "headers": {},
+                "bitrate": bitrate,
+                "output_name": "Cold Stream.mp3",
+                "media_type": "audio/mpeg",
+                "filesize": None,
+                "title": "Cold Stream",
+                "author": None,
+                "duration": 1.0,
+                "thumbnail": None,
+            }
+
+        monkeypatch.setattr("backend.main.YT_DLP_ENABLED", True)
+        monkeypatch.setattr("backend.ytdlp.resolve_stream_plan", fake_plan)
+        cold = client.get("/api/stream/unknown-instance-token?url=https://www.youtube.com/watch?v=abcdefghijk&output=mp3&bitrate=128")
+        assert cold.status_code == 200
+        assert cold.headers.get("content-type", "").startswith("audio/mpeg")
+        assert len(cold.content) > 100
