@@ -1324,4 +1324,12 @@ updateDocButtonLabel();
       }, 60);
     });
   }
+
+  $('#pv-try-rmbg')?.addEventListener('click', () => {
+    selectConverterMode('rmbg');
+    reveal();
+    window.setTimeout(() => {
+      workspace.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  });
 })();
