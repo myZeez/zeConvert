@@ -886,3 +886,397 @@ syncPasteButton();
 updateUploadOutput();
 updateImageButtonLabel();
 updateDocButtonLabel();
+
+/* Open Peeps live conversion showcase (vanilla port of Reachable crowd hero) */
+(function initCrowdShowcase() {
+  const root = document.getElementById('rch-showcase');
+  if (!root) return;
+  const q = (s) => root.querySelector(s);
+  const fx = q('.rch-fx');
+  const crowd = q('.rch-crowd');
+  const btile = q('.rch-btile');
+  const cbox = q('.rch-cbox');
+  const clab = q('.rch-cbox .lab');
+  const ctxt = q('.rch-cbox .txt');
+  if (!fx || !crowd || !btile || !cbox) return;
+
+  const ASSET = (id) => `https://wbarljqnwyapytycfglm.supabase.co/storage/v1/object/public/canvas_assets/c5b084d7-d978-4942-8775-19c92226e9c1/${id}.svg`;
+  const PEEPS = [
+    '381d6479-f5b5-49ca-82f3-474c87c62996', '9df39fca-20db-4273-bf7e-488d04a13321',
+    '3c8ee64a-67b3-4a2c-84d5-c665c725e7c5', '3ccafa92-f479-4885-a6fb-0af92993b7f6',
+    '735686b6-9bd5-4ab1-9fe6-59c50b5e2eb0', '3f775475-8920-4f55-b7c1-16bf192a0b1f',
+    'b56ceaf5-7fb3-40a2-bb1a-d41c547c71ca', '4bd0452d-b321-4488-b57a-0c52dc73ceb1',
+    '5d3553c5-a46f-4238-bcb5-02ff60b0f907', '6669baf9-e6d8-476b-abd4-e3d52517aee8',
+    '2a2fffcb-9e4e-4610-a2ec-c2c334e29001', '742a5c0b-c77f-4ab3-96eb-dbca387f5ff8',
+    'da0b3073-d6fd-46d2-a1f6-747fbfedf2b1', 'd9738cd5-9685-47c4-9eab-e004c4d83776',
+    '706557e0-8408-4b07-bcab-2968cf4c493e', '45a054f3-181d-4746-983d-12be5078e2f0',
+  ].map(ASSET);
+
+  const DATA = [
+    { tag: 'PDF → Word', tc: 'caution', signal: 'Laporan_Skripsi.pdf', lab: 'zeConvert', line: 'Mengubah halaman PDF ke DOCX…', rtag: 'Selesai', rc: 'route', reply: 'DOCX rapi, siap diedit' },
+    { tag: 'Video → MP3', tc: 'route', signal: 'Podcast_Musik.mp4', lab: 'zeConvert', line: 'Mengekstrak audio 192 kbps…', rtag: 'Siap unduh', rc: 'route', reply: 'MP3 jernih langsung terunduh' },
+    { tag: 'JPG → WebP', tc: 'plain', signal: 'Foto_Produk.jpg', lab: 'zeConvert', line: 'Mengompres gambar ke WebP…', rtag: 'Hemat 68%', rc: 'caution', reply: 'Ukuran jauh lebih ringan' },
+    { tag: 'Word → PDF', tc: 'caution', signal: 'CV_Lamaran.docx', lab: 'zeConvert', line: 'Menyusun dokumen PDF A4…', rtag: 'Selesai', rc: 'route', reply: 'PDF rapi tanpa watermark' },
+  ];
+
+  const frozen = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let seed = frozen ? 11 : (Math.random() * 1e9) | 0;
+  const rnd = () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+
+  const g = fx.getContext('2d');
+  if (!g) return;
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  let W = root.clientWidth || 960;
+  let H = root.clientHeight || 390;
+  const size = () => {
+    W = root.clientWidth || 960;
+    H = root.clientHeight || 390;
+    fx.width = W * dpr;
+    fx.height = H * dpr;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+  size();
+  const ro = new ResizeObserver(size);
+  ro.observe(root);
+
+  const COL = 'rgb(46,125,91)';
+  const al = (o) => `rgba(46,125,91,${o})`;
+  const BY = 78;
+  const TOP = 155;
+  const BH = 245;
+
+  const P = [];
+  const count = W < 640 ? 18 : 28;
+  const fade = (p) => `blur(${Math.max(0, (70 - p.t) * 0.04).toFixed(2)}px) contrast(${(0.38 + 0.3 * p.depth).toFixed(2)}) brightness(${(1 / (0.7 + 0.14 * p.depth)).toFixed(2)})`;
+  function place(p, anywhere) {
+    p.t = 34 + rnd() * 52;
+    p.depth = (p.t - 34) / 52;
+    p.w = 104 + (p.t - 34) * 1.9;
+    p.h = p.w * 1.35;
+    p.dir = rnd() < 0.5 ? 1 : -1;
+    p.speed = 92 / (14 + rnd() * 24);
+    p.x = anywhere ? -4 + rnd() * 108 : p.dir > 0 ? -10 : 110;
+    p.v = 1;
+    p.state = 'walk';
+    p.reached = false;
+    p.ph = rnd() * 6.283;
+    p.f = 1.5 + p.speed * 0.2;
+    p.bob = 0;
+    p.px = (p.x / 100) * W;
+    p.el.className = 'rch-pw';
+    p.el.style.cssText = `top:${p.t.toFixed(2)}%;width:${p.w.toFixed(1)}px;height:${p.h.toFixed(1)}px;z-index:${p.t | 0}`;
+    p.img.src = PEEPS[(rnd() * PEEPS.length) | 0];
+    p.img.style.filter = fade(p);
+    p.img.style.transform = `scaleX(${p.dir})`;
+  }
+  for (let i = 0; i < count; i++) {
+    const el = document.createElement('div');
+    el.innerHTML = '<div class="rch-pe"><div class="rch-hp"><img alt="" draggable="false" decoding="async" loading="lazy"><i class="rch-ok"><svg viewBox="0 0 24 24"><path fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5"/></svg></i></div></div>';
+    crowd.appendChild(el);
+    const p = { el, pe: el.firstChild, hp: el.firstChild.firstChild, img: el.querySelector('img') };
+    place(p, true);
+    P.push(p);
+  }
+  const head = (p) => [p.px, TOP + (BH * p.t) / 100 - p.h / 2 + p.h * 0.3 + p.bob];
+
+  const S = [0, 1].map(() => {
+    const tip = document.createElement('div');
+    tip.className = 'rch-tip';
+    tip.innerHTML = '<div class="rch-cen"><div class="rch-tbox"></div></div>';
+    root.appendChild(tip);
+    return { tip, box: tip.querySelector('.rch-tbox'), p: null };
+  });
+
+  let comp = null;
+  let side = 1;
+  let di = 0;
+  let nextAt = 0.5;
+  const bump = (k) => {
+    btile.style.transform = `scale(${k})`;
+    setTimeout(() => { btile.style.transform = 'scale(1)'; }, 260);
+  };
+  const hop = (p) => {
+    p.hp.style.transform = 'translateY(-18px) scale(1.05)';
+    setTimeout(() => { p.hp.style.transform = ''; }, 340);
+  };
+
+  function pick() {
+    const act = S.filter((s) => s.p).map((s) => s.p.px);
+    const cx = W / 2;
+    const ok = (p) => {
+      if (p.state !== 'walk' || p.reached || p.t < 46) return false;
+      const f = p.px + ((p.dir * p.speed) / 100) * W * 2.2;
+      return p.px > W * 0.14 && p.px < W * 0.86 && f > W * 0.1 && f < W * 0.9 && Math.abs(p.px - cx) > 80 && act.every((a) => Math.abs(a - p.px) > 280);
+    };
+    let c = P.filter(ok);
+    const pref = c.filter((p) => (p.px - cx) * side > 0);
+    if (pref.length) c = pref;
+    if (!c.length) return null;
+    side = -side;
+    return c[(rnd() * c.length) | 0];
+  }
+
+  function start(now) {
+    const s = S.find((item) => !item.p);
+    if (!s) { nextAt = now + 0.25; return; }
+    const p = pick();
+    if (!p) { nextAt = now + 0.35; return; }
+    s.p = p;
+    s.d = DATA[di++ % DATA.length];
+    s.t0 = now;
+    s.st = 0;
+    s.ly = 0;
+    nextAt = now + 2.8;
+    p.state = 'locked';
+    p.el.style.zIndex = 200;
+    p.img.style.filter = 'none';
+    p.img.style.transform = `scaleX(${p.dir}) scale(1.06)`;
+  }
+
+  const fileCard = (x, y, rot, sc) => {
+    g.save();
+    g.translate(x, y);
+    g.rotate(rot);
+    g.scale(sc, sc);
+    g.globalAlpha = 1;
+    g.setLineDash([]);
+    g.shadowColor = al(0.5);
+    g.shadowBlur = 14;
+    g.fillStyle = '#fff';
+    g.strokeStyle = COL;
+    g.lineWidth = 2;
+    g.lineJoin = 'round';
+    g.beginPath();
+    g.roundRect(-13, -10, 26, 20, 4);
+    g.fill();
+    g.shadowBlur = 0;
+    g.stroke();
+    g.beginPath();
+    g.moveTo(-7, -2);
+    g.lineTo(7, -2);
+    g.moveTo(-7, 4);
+    g.lineTo(3, 4);
+    g.stroke();
+    g.restore();
+  };
+
+  function drawReach(s, a, now, hx, hy) {
+    const p = s.p;
+    const P0 = [W / 2, BY];
+    const P1 = [(P0[0] + hx) / 2, Math.min(BY, hy) - (20 + Math.abs(hx - P0[0]) * 0.06)];
+    const B = (u) => {
+      const v = 1 - u;
+      return [v * v * P0[0] + 2 * v * u * P1[0] + u * u * hx, v * v * P0[1] + 2 * v * u * P1[1] + u * u * hy];
+    };
+    const seg = (u0, u1, n) => {
+      g.beginPath();
+      for (let i = 0; i <= n; i++) {
+        const pt = B(u0 + ((u1 - u0) * i) / n);
+        if (i) g.lineTo(pt[0], pt[1]);
+        else g.moveTo(pt[0], pt[1]);
+      }
+      g.stroke();
+    };
+    g.strokeStyle = COL;
+    g.lineCap = 'round';
+    if (a < 3.6) {
+      const R = p.w * 0.26;
+      const k = Math.min(1, a / 0.5);
+      const e = 1 - Math.pow(1 - k, 3);
+      g.save();
+      g.translate(hx, hy);
+      g.rotate(now * 1.1);
+      g.globalAlpha = 0.85 * k;
+      g.lineWidth = 1.8;
+      g.setLineDash([R * 0.5, R * 0.28]);
+      g.beginPath();
+      g.arc(0, 0, R * (2.1 - 1.1 * e), 0, 6.2832);
+      g.stroke();
+      g.restore();
+    }
+    if (a < 6.0) {
+      g.save();
+      g.lineWidth = 1.2;
+      if (a < 3.6) {
+        g.globalAlpha = 0.5;
+        g.setLineDash([3, 6]);
+        g.lineDashOffset = -now * 24;
+        seg(0, Math.min(1, a / 0.6), 24);
+      } else {
+        g.globalAlpha = 0.32 * Math.min(1, (6.0 - a) / 0.4);
+        seg(0, 1, 24);
+      }
+      g.restore();
+    }
+    if (a >= 2.75 && a < 3.6) {
+      const u = ease((a - 2.75) / 0.85);
+      g.save();
+      g.shadowColor = al(0.7);
+      g.shadowBlur = 12;
+      for (let i = 0; i < 12; i++) {
+        const u1 = u - (0.42 * i) / 12;
+        const u0 = u - (0.42 * (i + 1)) / 12;
+        if (u1 <= 0) break;
+        const f = 1 - i / 12;
+        g.globalAlpha = f * 0.2;
+        g.lineWidth = 14 * f;
+        seg(Math.max(0, u0), u1, 3);
+        g.globalAlpha = f * 0.9;
+        g.lineWidth = 5 * f + 1;
+        seg(Math.max(0, u0), u1, 3);
+      }
+      g.restore();
+      const pt = B(u);
+      const pt2 = B(Math.min(1, u + 0.02));
+      const dx = pt2[0] - pt[0];
+      fileCard(pt[0], pt[1], Math.atan2(pt2[1] - pt[1], Math.abs(dx) || 1e-6) * (dx >= 0 ? 1 : -1) * 0.5, Math.min(1, (a - 2.75) / 0.15));
+    }
+    if (a >= 3.6 && a < 4.25) {
+      const k = (a - 3.6) / 0.65;
+      const e = 1 - Math.pow(1 - k, 3);
+      g.save();
+      g.globalAlpha = 1 - k;
+      g.lineWidth = 2.2;
+      g.beginPath();
+      g.arc(hx, hy, p.w * 0.18 + e * p.w * 0.28, 0, 6.2832);
+      g.stroke();
+      g.restore();
+    }
+    if (a >= 5.1 && a < 5.8) {
+      const u = 1 - ease((a - 5.1) / 0.7);
+      g.save();
+      const pt = B(u);
+      g.globalAlpha = 1;
+      g.shadowColor = al(0.75);
+      g.shadowBlur = 10;
+      g.fillStyle = COL;
+      g.beginPath();
+      g.arc(pt[0], pt[1], 5.5, 0, 6.2832);
+      g.fill();
+      g.shadowBlur = 0;
+      g.fillStyle = '#fff';
+      g.beginPath();
+      g.arc(pt[0], pt[1], 2.2, 0, 6.2832);
+      g.fill();
+      g.restore();
+    }
+  }
+
+  function tick(now, dt, draw) {
+    for (const p of P) {
+      const tv = p.state === 'walk' ? 1 : p.state === 'locked' ? 0.45 : 0;
+      p.v += (tv - p.v) * Math.min(1, dt * 5);
+      p.x += p.dir * p.speed * p.v * dt;
+      if ((p.x > 111 || p.x < -11) && p.state === 'walk') place(p, false);
+      const s = Math.sin(now * Math.PI * p.f + p.ph);
+      p.bob = -Math.abs(s) * (1.2 + 2.0 * p.depth) * p.v;
+      p.px = (p.x / 100) * W;
+      if (draw) {
+        p.pe.style.transform = `translate3d(${(p.px - p.w / 2).toFixed(1)}px,${(-p.h / 2 + p.bob).toFixed(1)}px,0) rotate(${(s * 0.65 * p.v).toFixed(2)}deg)`;
+      }
+    }
+    if (now >= nextAt) start(now);
+    if (draw) g.clearRect(0, 0, W, H);
+    for (const s of S) {
+      if (!s.p) continue;
+      const a = now - s.t0;
+      const p = s.p;
+      const d = s.d;
+      if (s.st < 1 && a >= 0.85) {
+        s.st = 1;
+        s.box.className = 'rch-tbox on';
+        s.box.innerHTML = `<span class="rch-tg ${d.tc}">${d.tag}</span>${d.signal}`;
+      }
+      if (s.st < 2 && a >= 1.7) {
+        s.st = 2;
+        comp = { d, t0: now, n: -1 };
+        clab.textContent = d.lab;
+        ctxt.textContent = '';
+        cbox.classList.add('on');
+      }
+      if (s.st < 3 && a >= 2.75) {
+        s.st = 3;
+        if (comp && comp.d === d) { cbox.classList.remove('on'); comp = null; }
+        bump(1.14);
+      }
+      if (s.st < 4 && a >= 3.6) {
+        s.st = 4;
+        p.state = 'read';
+        p.reached = true;
+        p.img.style.filter = `drop-shadow(0 0 12px ${al(0.55)})`;
+        hop(p);
+      }
+      if (s.st < 5 && a >= 4.25) {
+        s.st = 5;
+        s.box.className = 'rch-tbox reply on';
+        s.box.innerHTML = `<span class="rch-tg ${d.rc}">${d.rtag}</span>${d.reply}`;
+      }
+      if (s.st < 6 && a >= 5.8) {
+        s.st = 6;
+        bump(1.08);
+        p.el.classList.add('done');
+      }
+      if (s.st < 7 && a >= 6.5) {
+        s.st = 7;
+        s.box.classList.remove('on');
+        p.state = 'walk';
+        p.el.style.zIndex = p.t | 0;
+        p.img.style.transform = `scaleX(${p.dir})`;
+        p.img.style.filter = `drop-shadow(0 0 7px ${al(0.4)})`;
+      }
+      if (a >= 6.9) { s.p = null; continue; }
+      if (draw) {
+        const [hx, hy] = head(p);
+        s.hx = hx;
+        s.ty = hy - p.h * 0.2 - 12;
+        let lift = 0;
+        for (const o of S) {
+          if (o !== s && o.p && o.t0 < s.t0 && Math.abs(o.hx - hx) < 300 && Math.abs(o.ty - s.ty) < 42) lift = -42;
+        }
+        s.ly += (lift - s.ly) * Math.min(1, dt * 8);
+        s.tip.style.transform = `translate(${hx.toFixed(1)}px,${(s.ty + s.ly).toFixed(1)}px)`;
+        drawReach(s, a, now, hx, hy);
+      }
+    }
+    if (comp) {
+      const L = comp.d.line;
+      const n = Math.ceil(Math.min(1, (now - comp.t0) / 0.8) * L.length);
+      if (n !== comp.n) { comp.n = n; ctxt.textContent = L.slice(0, n); }
+    }
+  }
+
+  if (frozen) {
+    let i = 0;
+    for (; i < 900; i++) {
+      tick(i / 60, 1 / 60, false);
+      if (i > 300 && S.some((s) => s.p && i / 60 - s.t0 > 3.1 && i / 60 - s.t0 < 3.25)) break;
+    }
+    tick(i / 60, 0, true);
+    return;
+  }
+
+  let visible = true;
+  let raf = 0;
+  let last = performance.now();
+  let now = 0;
+  const loop = (ms) => {
+    if (!visible) { raf = 0; return; }
+    const dt = Math.min(0.2, Math.max(0, (ms - last) / 1000));
+    last = ms;
+    now += dt;
+    tick(now, dt, true);
+    raf = requestAnimationFrame(loop);
+  };
+  const io = new IntersectionObserver((entries) => {
+    visible = entries[0]?.isIntersecting ?? true;
+    if (visible && !raf) { last = performance.now(); raf = requestAnimationFrame(loop); }
+  }, { threshold: 0.05 });
+  io.observe(root);
+  raf = requestAnimationFrame(loop);
+})();

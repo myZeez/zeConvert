@@ -195,9 +195,9 @@ LEGAL_SLUGS = {"kebijakan-privasi", "syarat-layanan"}
 ADSENSE_SCRIPT = '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6898176272342462" crossorigin="anonymous"></script>'
 
 TOP_NAV = (
-    '<nav class="top-links" aria-label="Navigasi utama">'
-    '<a class="top-link" href="/panduan-konversi">Panduan</a>'
-    '<a class="top-link" href="/faq">FAQ</a>'
+    '<nav class="top-nav" aria-label="Navigasi utama">'
+    '<a href="/panduan-konversi">Panduan</a>'
+    '<a href="/faq">FAQ</a>'
     "</nav>"
 )
 
@@ -222,23 +222,21 @@ FOOTER_NAV = (
 )
 
 LOGO = ('<svg viewBox="0 0 40 40" fill="none" aria-hidden="true">'
-        '<defs><linearGradient id="zc-grad" x1="6" y1="6" x2="34" y2="34" gradientUnits="userSpaceOnUse">'
-        '<stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#34d399"/></linearGradient></defs>'
-        '<rect x="1.5" y="1.5" width="37" height="37" rx="10" fill="#0b1120" stroke="rgba(148,163,184,0.28)" stroke-width="1.5"/>'
-        '<path d="M10.5 14l6.5 6-6.5 6" stroke="url(#zc-grad)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'
-        '<path d="M20.5 15h9m0 0l-3.2-3.2M29.5 15l-3.2 3.2" stroke="url(#zc-grad)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'
-        '<path d="M20 26.5h9.5" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" opacity="0.85"/></svg>')
+        '<rect x="1.5" y="1.5" width="37" height="37" rx="10" fill="#2e7d5b"/>'
+        '<path d="M10.5 14l6.5 6-6.5 6" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'
+        '<path d="M20.5 15h9m0 0l-3.2-3.2M29.5 15l-3.2 3.2" stroke="#cfe4d8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'
+        '<path d="M20 26.5h9.5" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/></svg>')
 
 STATIC_TEMPLATE = """<!doctype html>
-<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><meta name="theme-color" content="#070b14">
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><meta name="theme-color" content="#f5f9f4">
 <title>{title}</title><meta name="description" content="{description}"><link rel="canonical" href="{canonical}">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 40 40%27 fill=%27none%27%3E%3Crect x=%271.5%27 y=%271.5%27 width=%2737%27 height=%2737%27 rx=%2710%27 fill=%27%230b1120%27 stroke=%27%2338bdf8%27 stroke-width=%271.5%27/%3E%3Cpath d=%27M10.5 14l6.5 6-6.5 6%27 stroke=%27%2338bdf8%27 stroke-width=%272.6%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3Cpath d=%27M20.5 15h9m0 0l-3.2-3.2M29.5 15l-3.2 3.2%27 stroke=%27%2334d399%27 stroke-width=%272.4%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3Cpath d=%27M20 26.5h9.5%27 stroke=%27%2334d399%27 stroke-width=%272.6%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 40 40%27 fill=%27none%27%3E%3Crect x=%271.5%27 y=%271.5%27 width=%2737%27 height=%2737%27 rx=%2710%27 fill=%27%232e7d5b%27/%3E%3Cpath d=%27M10.5 14l6.5 6-6.5 6%27 stroke=%27%23ffffff%27 stroke-width=%272.6%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3Cpath d=%27M20.5 15h9m0 0l-3.2-3.2M29.5 15l-3.2 3.2%27 stroke=%27%23cfe4d8%27 stroke-width=%272.4%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3Cpath d=%27M20 26.5h9.5%27 stroke=%27%23ffffff%27 stroke-width=%272.6%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..600;1,8..60,400..600&display=swap">
 <meta name="google-site-verification" content="o4V1oDVHP1ENSbv76zl0R63IEom_5_UqDFhKH93oFA4">
 <meta name="google-adsense-account" content="ca-pub-6898176272342462">
 {ad_script}
-<link rel="stylesheet" href="/static/style.css?v=24"></head>
-<body><div class="page"><header class="topbar"><a class="brand" href="/">{logo}<span>ze<b>Convert</b></span></a>{top_nav}</header>
+<link rel="stylesheet" href="/static/style.css?v=25"></head>
+<body><div class="ambient-bg" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="b4"></i><div class="ambient-dome"></div></div><div class="page"><header class="topbar"><a class="brand" href="/">{logo}<span>ze<b>Convert</b></span></a>{top_nav}</header>
 <main class="card prose">{body}</main><footer>{nav}<p>Gunakan hanya untuk berkas dan konten yang kamu miliki atau berhak kamu proses.</p></footer></div></body></html>"""
 
 
