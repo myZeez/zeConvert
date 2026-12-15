@@ -1297,3 +1297,31 @@ updateDocButtonLabel();
     executeRemoveBg();
   });
 })();
+
+/* Reveal Step 2 converter form on scroll + smooth scroll when user picks a category */
+(function initWorkspaceReveal() {
+  const workspace = $('#converter-workspace');
+  if (!workspace) return;
+  const reveal = () => workspace.classList.add('is-visible');
+
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {
+    reveal();
+  } else {
+    const io = new IntersectionObserver((entries) => {
+      if (entries[0]?.isIntersecting) {
+        reveal();
+        io.disconnect();
+      }
+    }, { threshold: 0.08 });
+    io.observe(workspace);
+  }
+
+  for (const radio of modeRadios) {
+    radio.addEventListener('click', () => {
+      reveal();
+      window.setTimeout(() => {
+        workspace.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    });
+  }
+})();

@@ -10,8 +10,8 @@
   <meta name="google-site-verification" content="o4V1oDVHP1ENSbv76zl0R63IEom_5_UqDFhKH93oFA4">
   <meta name="google-adsense-account" content="ca-pub-6898176272342462">
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6898176272342462" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="/static/style.css?v=29">
-  <script src="/static/loader.js?v=6" defer></script><script src="/static/app.js?v=23" defer></script>
+  <link rel="stylesheet" href="/static/style.css?v=30">
+  <script src="/static/loader.js?v=6" defer></script><script src="/static/app.js?v=24" defer></script>
 </head>
 <body>
 <div class="cv-root is-mono" id="cv-root">
@@ -35,7 +35,8 @@
 
   <div class="layout" id="layout">
     <main class="main">
-      <section class="hero-stage">
+      <section class="hero-stage" id="converter-tabs" data-default-tab="{{DEFAULT_TAB}}" data-default-img-out="{{DEFAULT_IMG_OUT}}" data-default-doc-out="{{DEFAULT_DOC_OUT}}">
+        <div class="hero-fold">
         <div class="pv-hero-wrap">
           <div class="pv-copy-halo" aria-hidden="true"></div>
           <div class="hero-copy">
@@ -62,7 +63,7 @@
                   </button>
                   <span class="pv-toggle-hint" id="pv-toggle-hint" aria-hidden="true">Klik atau <kbd class="pv-kbd">V</kbd></span>
                 </span><span aria-hidden="true">tomatis.</span>
-                <a class="pv-arrow-btn" href="#converter-tabs" aria-label="Mulai konversi sekarang">
+                <a class="pv-arrow-btn" href="#converter-workspace" aria-label="Mulai konversi sekarang">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>
                 </a>
               </span>
@@ -130,7 +131,7 @@
           </div>
         </div>
 
-        <div class="converter-hub" id="converter-tabs" data-default-tab="{{DEFAULT_TAB}}" data-default-img-out="{{DEFAULT_IMG_OUT}}" data-default-doc-out="{{DEFAULT_DOC_OUT}}">
+        <div class="converter-picker">
           <p class="step-caption"><span class="step-num">1</span> Pilih jenis file yang ingin diubah</p>
           <fieldset class="feature-selector">
             <legend class="sr-only">Pilih jenis konversi</legend>
@@ -204,7 +205,14 @@
               </span>
             </label>
           </fieldset>
+          <a class="scroll-cue" href="#converter-workspace">
+            <span>Pilih kategori di atas atau gulir ke bawah untuk mulai</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </a>
+        </div>
+        </div>
 
+        <div class="converter-hub converter-workspace" id="converter-workspace">
           <p class="step-caption"><span class="step-num">2</span> Masukkan file atau link, lalu pilih hasil yang diinginkan</p>
 
           <div class="mode-panels">
