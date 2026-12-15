@@ -32,6 +32,19 @@ HOME_DEFAULT = {
 
 HOME_PAGES = {
     "": HOME_DEFAULT,
+    "hapus-background": {
+        "title": "Hapus Background Foto Online Gratis (AI di Browser) — zeConvert",
+        "description": "Hapus latar belakang foto otomatis dengan AI langsung di browser tanpa unggah ke server. Hasil PNG transparan atau ganti warna latar pas foto putih, merah, biru.",
+        "h1": "Hapus background foto",
+        "sub": "Pisahkan objek dari latar belakang secara otomatis dengan AI langsung di perangkatmu. Gratis, privat, dan bisa ganti warna pas foto.",
+        "default_tab": "rmbg",
+        "default_img_out": "png",
+        "default_doc_out": "docx",
+        "extra": """<h2>Cara Menghapus Background Foto di zeConvert</h2>
+<ol><li>Pilih foto dari HP atau laptop (format JPG, PNG, atau WebP).</li><li>Klik <strong>Hapus Background</strong> dan setujui unduhan model AI satu kali (~40 MB, setelah itu tersimpan di cache browser).</li><li>Setelah selesai, pilih latar <strong>Transparan (PNG)</strong> atau warna pas foto (<strong>Putih</strong>, <strong>Merah</strong>, <strong>Biru</strong>, atau warna bebas), lalu klik <strong>Download PNG</strong>.</li></ol>
+<h2>Mengapa Foto Tetap 100% Privat?</h2>
+<p>Seluruh proses pemisahan latar belakang berjalan langsung di browser perangkatmu menggunakan WebAssembly/WebGPU. Foto tidak pernah dikirim ke server pihak ketiga sehingga aman untuk pas foto, dokumen identitas, maupun foto produk toko online.</p>""",
+    },
     "pdf-ke-word": {
         "title": "Convert PDF ke Word (.docx) Online Gratis — zeConvert",
         "description": "Ubah file PDF menjadi dokumen Microsoft Word (.docx) yang mudah diedit secara gratis, cepat, tanpa daftar akun, dan privat.",
@@ -204,6 +217,7 @@ TOP_NAV = (
 FOOTER_NAV = (
     '<nav class="foot-nav" aria-label="Tautan situs">'
     '<a href="/">Beranda</a>'
+    '<a href="/hapus-background">Hapus Background</a>'
     '<a href="/pdf-ke-word">PDF ke Word</a>'
     '<a href="/word-ke-pdf">Word ke PDF</a>'
     '<a href="/konverter-gambar">Konverter Gambar</a>'
@@ -237,7 +251,7 @@ STATIC_TEMPLATE = """<!doctype html>
 <meta name="google-site-verification" content="o4V1oDVHP1ENSbv76zl0R63IEom_5_UqDFhKH93oFA4">
 <meta name="google-adsense-account" content="ca-pub-6898176272342462">
 {ad_script}
-<link rel="stylesheet" href="/static/style.css?v=27"></head>
+<link rel="stylesheet" href="/static/style.css?v=28"></head>
 <body><div class="cv-root"><div class="cv-surface-wrap"><div class="cv-grid" aria-hidden="true"></div><div class="page"><header class="topbar"><a class="brand" href="/">{logo}<span>ze<b>Convert</b></span></a>{top_nav}</header>
 <main class="card prose">{body}</main><footer>{nav}<p>Gunakan hanya untuk berkas dan konten yang kamu miliki atau berhak kamu proses.</p></footer></div></div></div></body></html>"""
 
@@ -260,6 +274,7 @@ def render_home(slug: str, host: str | None = None) -> str | None:
     r_media, p_media = _mode_attrs(active_tab, "media")
     r_image, p_image = _mode_attrs(active_tab, "image")
     r_doc, p_doc = _mode_attrs(active_tab, "document")
+    r_rmbg, p_rmbg = _mode_attrs(active_tab, "rmbg")
     values = {
         "TITLE": html.escape(meta["title"]),
         "DESC": html.escape(meta["description"], quote=True),
@@ -275,9 +290,11 @@ def render_home(slug: str, host: str | None = None) -> str | None:
         "RADIO_MEDIA_ATTR": r_media,
         "RADIO_IMAGE_ATTR": r_image,
         "RADIO_DOC_ATTR": r_doc,
+        "RADIO_RMBG_ATTR": r_rmbg,
         "PANEL_MEDIA_ATTR": p_media,
         "PANEL_IMAGE_ATTR": p_image,
         "PANEL_DOC_ATTR": p_doc,
+        "PANEL_RMBG_ATTR": p_rmbg,
     }
     for key, value in values.items():
         text = text.replace("{{" + key + "}}", value)

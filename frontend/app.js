@@ -132,6 +132,7 @@ const workspacePanels = new Map([
   ['media', $('#panel-media')],
   ['image', $('#panel-image')],
   ['document', $('#panel-doc')],
+  ['rmbg', $('#panel-rmbg')],
 ]);
 
 function selectConverterMode(modeName) {
@@ -1032,4 +1033,267 @@ updateDocButtonLabel();
       setInterval(() => { if (!stackHovered && !document.hidden) cycle(1); }, 3200);
     }
   }
+})();
+
+/* Client-side AI Remove Background (@imgly/background-removal) with user consent & live progress */
+(function initRemoveBg() {
+  const dropZone = $('#rmbg-drop-zone');
+  const fileInputEl = $('#rmbg-file');
+  const fileLabelEl = $('#rmbg-file-label');
+  const bgSelect = $('#rmbg-bg');
+  const customField = $('#rmbg-custom-field');
+  const customColor = $('#rmbg-custom-color');
+  const runBtn = $('#process-rmbg');
+
+  const consentBox = $('#rmbg-consent');
+  const consentOk = $('#rmbg-consent-ok');
+  const consentCancel = $('#rmbg-consent-cancel');
+
+  const progressBox = $('#rmbg-progress');
+  const stageEl = $('#rmbg-stage');
+  const detailEl = $('#rmbg-detail');
+  const pctEl = $('#rmbg-pct');
+  const barEl = $('#rmbg-bar');
+
+  const resultBox = $('#rmbg-result');
+  const beforeImg = $('#rmbg-before-img');
+  const afterBox = $('#rmbg-after-box');
+  const afterImg = $('#rmbg-after-img');
+  const downloadLink = $('#rmbg-download');
+  const resetBtn = $('#rmbg-reset');
+
+  if (!dropZone || !fileInputEl || !runBtn) return;
+
+  const CONSENT_KEY = 'zc_rmbg_consent_v1';
+  let rmbgFile = null;
+  let beforeUrl = null;
+  let cutoutImg = null;
+  let cutoutBlob = null;
+  let downloadUrl = null;
+  let removeBgFn = null;
+  let isRunning = false;
+
+  const hasConsent = () => {
+    try { return window.localStorage.getItem(CONSENT_KEY) === '1'; } catch { return false; }
+  };
+  const saveConsent = () => {
+    try { window.localStorage.setItem(CONSENT_KEY, '1'); } catch {}
+  };
+
+  function selectedBgColor() {
+    const val = bgSelect?.value || 'transparent';
+    if (val === 'custom') return customColor?.value || '#ffffff';
+    return val;
+  }
+
+  function setProgress(pct, stage, detail) {
+    const clamped = Math.max(4, Math.min(100, Math.round(pct)));
+    if (stageEl) stageEl.textContent = stage;
+    if (detailEl) detailEl.textContent = detail;
+    if (pctEl) pctEl.textContent = `${clamped}%`;
+    if (barEl) barEl.style.width = `${clamped}%`;
+  }
+
+  async function renderFinalOutput() {
+    if (!cutoutImg || !cutoutBlob) return;
+    const bg = selectedBgColor();
+    const baseName = (rmbgFile?.name || 'foto').replace(/\.[^.]+$/, '');
+    const suffix = bg === 'transparent' ? 'tanpa-bg' : 'latar-baru';
+    if (downloadUrl) { URL.revokeObjectURL(downloadUrl); downloadUrl = null; }
+
+    if (bg === 'transparent') {
+      afterBox?.classList.add('rmbg-checker');
+      if (afterBox) afterBox.style.backgroundColor = '';
+      downloadUrl = URL.createObjectURL(cutoutBlob);
+      if (afterImg) afterImg.src = downloadUrl;
+      if (downloadLink) {
+        downloadLink.href = downloadUrl;
+        downloadLink.download = `${baseName}-${suffix}.png`;
+      }
+      return;
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = cutoutImg.naturalWidth || cutoutImg.width;
+    canvas.height = cutoutImg.naturalHeight || cutoutImg.height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(cutoutImg, 0, 0);
+
+    const composedBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    if (!composedBlob) return;
+    afterBox?.classList.remove('rmbg-checker');
+    if (afterBox) afterBox.style.backgroundColor = bg;
+    downloadUrl = URL.createObjectURL(composedBlob);
+    if (afterImg) afterImg.src = downloadUrl;
+    if (downloadLink) {
+      downloadLink.href = downloadUrl;
+      downloadLink.download = `${baseName}-${suffix}.png`;
+    }
+  }
+
+  function resetSelection() {
+    rmbgFile = null;
+    cutoutImg = null;
+    cutoutBlob = null;
+    if (beforeUrl) { URL.revokeObjectURL(beforeUrl); beforeUrl = null; }
+    if (downloadUrl) { URL.revokeObjectURL(downloadUrl); downloadUrl = null; }
+    fileInputEl.value = '';
+    dropZone.classList.remove('has-file');
+    if (fileLabelEl) fileLabelEl.textContent = 'Pilih foto untuk dihapus latar belakangnya';
+    runBtn.disabled = true;
+    consentBox?.classList.add('hidden');
+    progressBox?.classList.add('hidden');
+    resultBox?.classList.add('hidden');
+  }
+
+  function pickFile(file) {
+    if (!file) return;
+    rmbgFile = file;
+    cutoutImg = null;
+    cutoutBlob = null;
+    if (beforeUrl) URL.revokeObjectURL(beforeUrl);
+    beforeUrl = URL.createObjectURL(file);
+    dropZone.classList.add('has-file');
+    if (fileLabelEl) fileLabelEl.textContent = `${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
+    runBtn.disabled = false;
+    consentBox?.classList.add('hidden');
+    progressBox?.classList.add('hidden');
+    resultBox?.classList.add('hidden');
+    if (beforeImg) beforeImg.src = beforeUrl;
+  }
+
+  fileInputEl.addEventListener('change', () => pickFile(fileInputEl.files?.[0]));
+  ['dragenter', 'dragover'].forEach((ev) => dropZone.addEventListener(ev, (e) => {
+    e.preventDefault();
+    dropZone.classList.add('drag');
+  }));
+  ['dragleave', 'drop'].forEach((ev) => dropZone.addEventListener(ev, (e) => {
+    e.preventDefault();
+    dropZone.classList.remove('drag');
+    if (ev === 'drop') pickFile(e.dataTransfer?.files?.[0]);
+  }));
+
+  bgSelect?.addEventListener('change', () => {
+    customField?.classList.toggle('hidden', bgSelect.value !== 'custom');
+    if (cutoutImg) renderFinalOutput();
+  });
+  customColor?.addEventListener('input', () => {
+    if (cutoutImg) renderFinalOutput();
+  });
+  resetBtn?.addEventListener('click', () => {
+    resetSelection();
+    fileInputEl.click();
+  });
+
+  async function loadRemoveBgModule() {
+    if (removeBgFn) return removeBgFn;
+    const urls = [
+      'https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.5.5/+esm',
+      'https://esm.sh/@imgly/background-removal@1.5.5',
+    ];
+    let lastError = null;
+    for (const url of urls) {
+      try {
+        const mod = await import(url);
+        const fn = mod.removeBackground || mod.default;
+        if (typeof fn === 'function') {
+          removeBgFn = fn;
+          return fn;
+        }
+      } catch (err) {
+        lastError = err;
+      }
+    }
+    throw lastError || new Error('Modul AI gagal dimuat dari CDN.');
+  }
+
+  async function executeRemoveBg() {
+    if (!rmbgFile || isRunning) return;
+    isRunning = true;
+    runBtn.disabled = true;
+    setButtonLabel(runBtn, 'Memproses…');
+    consentBox?.classList.add('hidden');
+    resultBox?.classList.add('hidden');
+    progressBox?.classList.remove('hidden');
+    setProgress(6, 'Memuat mesin AI ke browser…', 'Menyiapkan WebAssembly / model AI');
+
+    try {
+      const removeBackground = await loadRemoveBgModule();
+      const fetchTotals = new Map();
+      const fetchDone = new Map();
+
+      const blob = await removeBackground(rmbgFile, {
+        model: 'isnet_fp16',
+        progress: (key, current, total) => {
+          if (String(key).startsWith('fetch:')) {
+            if (total > 0) {
+              fetchTotals.set(key, total);
+              fetchDone.set(key, Math.min(current, total));
+            }
+            let sumDone = 0;
+            let sumTotal = 0;
+            fetchDone.forEach((v) => { sumDone += v; });
+            fetchTotals.forEach((v) => { sumTotal += v; });
+            if (sumTotal > 0) {
+              const ratio = sumDone / sumTotal;
+              const mbDone = (sumDone / 1024 / 1024).toFixed(1);
+              const mbTotal = (sumTotal / 1024 / 1024).toFixed(1);
+              setProgress(10 + ratio * 72, 'Mengunduh model AI…', `${mbDone} MB / ${mbTotal} MB (tersimpan otomatis di cache)`);
+            } else {
+              setProgress(24, 'Mengunduh model AI…', 'Sedang mengambil data model ke browser');
+            }
+          } else {
+            const pct = total > 0 ? 84 + (current / total) * 14 : 90;
+            setProgress(pct, 'Memisahkan objek dari background…', 'Diproses langsung di perangkatmu');
+          }
+        },
+      });
+
+      setProgress(99, 'Menyiapkan hasil PNG…', 'Hampir selesai');
+      cutoutBlob = blob;
+      const tempUrl = URL.createObjectURL(blob);
+      cutoutImg = await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('Gagal membaca gambar hasil.'));
+        img.src = tempUrl;
+      });
+      URL.revokeObjectURL(tempUrl);
+
+      await renderFinalOutput();
+      setProgress(100, 'Selesai!', 'Background berhasil dihapus');
+      progressBox?.classList.add('hidden');
+      resultBox?.classList.remove('hidden');
+      showStatus('Background berhasil dihapus langsung di browser. Foto tidak dikirim ke server.', 'success', 'Selesai');
+    } catch (error) {
+      progressBox?.classList.add('hidden');
+      showStatus(`Gagal menghapus background: ${error?.message || 'Periksa koneksi internet saat mengunduh model AI.'}`, 'error', 'Gagal');
+    } finally {
+      isRunning = false;
+      runBtn.disabled = !rmbgFile;
+      setButtonLabel(runBtn, 'Hapus Background');
+    }
+  }
+
+  runBtn.addEventListener('click', () => {
+    if (!rmbgFile || isRunning) return;
+    if (!hasConsent()) {
+      consentBox?.classList.remove('hidden');
+      consentBox?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      return;
+    }
+    executeRemoveBg();
+  });
+
+  consentCancel?.addEventListener('click', () => {
+    consentBox?.classList.add('hidden');
+  });
+
+  consentOk?.addEventListener('click', () => {
+    saveConsent();
+    executeRemoveBg();
+  });
 })();

@@ -10,8 +10,8 @@
   <meta name="google-site-verification" content="o4V1oDVHP1ENSbv76zl0R63IEom_5_UqDFhKH93oFA4">
   <meta name="google-adsense-account" content="ca-pub-6898176272342462">
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6898176272342462" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="/static/style.css?v=27">
-  <script src="/static/loader.js?v=6" defer></script><script src="/static/app.js?v=22" defer></script>
+  <link rel="stylesheet" href="/static/style.css?v=28">
+  <script src="/static/loader.js?v=6" defer></script><script src="/static/app.js?v=23" defer></script>
 </head>
 <body>
 <div class="cv-root is-mono" id="cv-root">
@@ -182,6 +182,22 @@
               <span class="feature-text">
                 <span class="feature-title">Dokumen</span>
                 <span class="feature-meta">PDF dan Word</span>
+              </span>
+              <span class="feature-check" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+              </span>
+            </label>
+
+            <label class="feature-card">
+              <input type="radio" name="converter-mode" value="rmbg" {{RADIO_RMBG_ATTR}}>
+              <span class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/>
+                </svg>
+              </span>
+              <span class="feature-text">
+                <span class="feature-title">Hapus BG</span>
+                <span class="feature-meta">Transparan &amp; pas foto</span>
               </span>
               <span class="feature-check" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
@@ -396,6 +412,94 @@
                 </div>
               </div>
             </div>
+
+            <!-- WORKSPACE 4: HAPUS BACKGROUND (AI DI BROWSER) -->
+            <div class="workspace-slot" id="panel-rmbg" role="region" aria-label="Hapus Background Foto" {{PANEL_RMBG_ATTR}}>
+              <div class="workspace-box">
+                <label id="rmbg-drop-zone" class="drop-zone" for="rmbg-file">
+                  <span class="drop-icon-box" aria-hidden="true">
+                    <svg class="icon" viewBox="0 0 24 24"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+                  </span>
+                  <strong id="rmbg-file-label">Pilih foto untuk dihapus latar belakangnya</strong>
+                  <span class="muted">Diproses langsung di browser (100% privat) · PNG, JPG, WebP</span>
+                  <span class="drop-pick-cta">Pilih foto</span>
+                  <input id="rmbg-file" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp">
+                </label>
+
+                <div class="control-bar">
+                  <div class="control-fields">
+                    <div class="field-group">
+                      <label for="rmbg-bg">Warna latar hasil</label>
+                      <select id="rmbg-bg">
+                        <option value="transparent" selected>Transparan (PNG)</option>
+                        <option value="#ffffff">Putih (Pas foto / Produk)</option>
+                        <option value="#db1514">Merah (Pas foto)</option>
+                        <option value="#0b5ed7">Biru (Pas foto)</option>
+                        <option value="custom">Pilih warna sendiri…</option>
+                      </select>
+                    </div>
+                    <div class="field-group hidden" id="rmbg-custom-field">
+                      <label for="rmbg-custom-color">Warna bebas</label>
+                      <input id="rmbg-custom-color" class="color-input" type="color" value="#f4f3fe">
+                    </div>
+                  </div>
+                  <div class="control-actions">
+                    <button id="process-rmbg" class="button primary" type="button" disabled>
+                      <span class="btn-text">Hapus Background</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Persetujuan unduh model AI (muncul sekali sebelum unduh) -->
+                <div id="rmbg-consent" class="rmbg-consent hidden" role="dialog" aria-labelledby="rmbg-consent-title">
+                  <div class="rmbg-consent-body">
+                    <strong id="rmbg-consent-title">Izinkan unduh model AI sekali (~40 MB)?</strong>
+                    <p>Agar foto kamu tetap 100% privat dan gratis, pemisahan latar belakang dijalankan langsung di browser perangkatmu. Pemakaian pertama perlu mengunduh file model AI sekitar <strong>40 MB</strong> (setelah itu tersimpan di cache browser).</p>
+                  </div>
+                  <div class="rmbg-consent-actions">
+                    <button id="rmbg-consent-cancel" class="button ghost small-btn" type="button">Batal</button>
+                    <button id="rmbg-consent-ok" class="button primary small-btn" type="button">Setuju &amp; Unduh Model</button>
+                  </div>
+                </div>
+
+                <!-- Animasi loading download model & proses AI -->
+                <div id="rmbg-progress" class="rmbg-progress hidden" role="status" aria-live="polite">
+                  <div class="rmbg-progress-head">
+                    <span class="rmbg-spinner" aria-hidden="true"></span>
+                    <div class="rmbg-progress-text">
+                      <strong id="rmbg-stage">Menyiapkan model AI…</strong>
+                      <span id="rmbg-detail" class="muted">Mengunduh komponen ke browser</span>
+                    </div>
+                    <strong id="rmbg-pct" class="rmbg-pct">0%</strong>
+                  </div>
+                  <div class="rmbg-bar-track"><div id="rmbg-bar" class="rmbg-bar"></div></div>
+                </div>
+
+                <!-- Hasil Before / After + Download -->
+                <div id="rmbg-result" class="rmbg-result hidden">
+                  <div class="rmbg-compare">
+                    <figure class="rmbg-fig">
+                      <figcaption>Foto asli</figcaption>
+                      <div class="rmbg-img-box"><img id="rmbg-before-img" alt="Foto asli"></div>
+                    </figure>
+                    <figure class="rmbg-fig">
+                      <figcaption>Hasil hapus background</figcaption>
+                      <div class="rmbg-img-box rmbg-checker" id="rmbg-after-box"><img id="rmbg-after-img" alt="Hasil hapus background"></div>
+                    </figure>
+                  </div>
+                  <div class="rmbg-result-foot">
+                    <p class="muted">Kamu bisa langsung ganti warna latar di menu <strong>Warna latar hasil</strong> di atas tanpa memproses ulang.</p>
+                    <div class="control-actions">
+                      <button id="rmbg-reset" class="button ghost small-btn" type="button">Ganti foto</button>
+                      <a id="rmbg-download" class="button primary" href="#" download="tanpa-background.png">
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                        <span class="btn-text">Download PNG</span>
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -472,6 +576,13 @@
     </div>
 
     <div class="tool-grid" aria-label="Daftar alat konversi populer">
+      <a class="tool-card-link" href="/hapus-background">
+        <article class="tool-card">
+          <span class="tool-tag">AI Browser</span>
+          <h3>Hapus Background Foto</h3>
+          <p>Hapus latar belakang foto jadi PNG transparan atau warna pas foto langsung di browser.</p>
+        </article>
+      </a>
       <a class="tool-card-link" href="/pdf-ke-word">
         <article class="tool-card">
           <span class="tool-tag">Dokumen</span>
