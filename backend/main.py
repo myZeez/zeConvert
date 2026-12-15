@@ -282,6 +282,11 @@ async def ads_txt():
     return PlainTextResponse("google.com, pub-6898176272342462, DIRECT, f08c47fec0942fa0\n", headers={"Cache-Control": "no-cache"})
 
 
+@app.api_route("/google6d5b3ea6cd99b0eb.html", methods=["GET", "HEAD"], include_in_schema=False)
+async def google_site_verification_file():
+    return HTMLResponse("google-site-verification: google6d5b3ea6cd99b0eb.html", headers={"Cache-Control": "no-cache"})
+
+
 @app.get("/api/health")
 async def health():
     import shutil
