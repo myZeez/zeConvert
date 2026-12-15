@@ -16,10 +16,10 @@ def resolve_base_url(host: str | None = None) -> str:
 
 
 HOME_DEFAULT = {
-    "title": "zeConvert — Konverter Dokumen PDF/Word, Gambar & Video Online Gratis",
-    "description": "Konverter file online serbaguna: ubah PDF ke Word, Word ke PDF, gambar PNG/JPG/WebP/SVG, serta video ke MP3 dan MP4 secara cepat, gratis, dan privat.",
+    "title": "zeConvert — Ubah Video, Gambar & Dokumen PDF/Word Gratis",
+    "description": "Konverter file online yang mudah dipakai: ubah PDF ke Word, Word ke PDF, gambar PNG/JPG/WebP/SVG, serta video ke MP3 dan MP4 secara gratis dan privat.",
     "h1": "Ubah video jadi musik",
-    "sub": "Konverter serbaguna dalam satu halaman: ubah dokumen PDF & Word, gambar PNG/JPG/WebP/SVG, hingga video & audio MP4/MP3 tanpa daftar akun.",
+    "sub": "Ubah video, gambar, dan dokumen PDF atau Word langsung dari browser. Gratis, cepat, dan tanpa perlu daftar akun.",
     "default_tab": "media",
     "default_img_out": "png",
     "default_doc_out": "docx",
@@ -232,7 +232,7 @@ STATIC_TEMPLATE = """<!doctype html>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
 <meta name="google-adsense-account" content="ca-pub-6898176272342462">
 {ad_script}
-<link rel="stylesheet" href="/static/style.css?v=23"></head>
+<link rel="stylesheet" href="/static/style.css?v=24"></head>
 <body><div class="page"><header class="topbar"><a class="brand" href="/">{logo}<span>ze<b>Convert</b></span></a>{top_nav}</header>
 <main class="card prose">{body}</main><footer>{nav}<p>Gunakan hanya untuk berkas dan konten yang kamu miliki atau berhak kamu proses.</p></footer></div></body></html>"""
 

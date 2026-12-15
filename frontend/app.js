@@ -493,7 +493,7 @@ async function inspectUrl(value, { silent = false } = {}) {
     if (!silent) showStatus(error.message, 'error');
   } finally {
     button.disabled = false;
-    setButtonLabel(button, 'Pratinjau');
+    setButtonLabel(button, 'Cek dulu');
   }
 }
 
@@ -515,7 +515,7 @@ function updateUploadOutput() {
   const output = $('#upload-output').value;
   $('#upload-bitrate-field').classList.toggle('hidden', output !== 'mp3');
   $('#upload-quality-field').classList.toggle('hidden', output !== 'mp4');
-  setButtonLabel(uploadButton, `Konversi ke ${output.toUpperCase()}`);
+  setButtonLabel(uploadButton, `Ubah ke ${output.toUpperCase()}`);
 }
 $('#upload-output')?.addEventListener('change', updateUploadOutput);
 
@@ -565,8 +565,7 @@ bindDropZone($('#drop-zone'), fileInput, setSelectedFile);
 // --- Image Converter Logic ---
 function updateImageButtonLabel() {
   if (!imageButton || !imageOutput) return;
-  setButtonLabel(imageButton, `Konversi ke ${imageOutput.value.toUpperCase()}`);
-  syncImgPresetPills();
+  setButtonLabel(imageButton, `Ubah ke ${imageOutput.value.toUpperCase()}`);
 }
 imageOutput?.addEventListener('change', updateImageButtonLabel);
 
@@ -613,7 +612,7 @@ const DOC_ALLOWED_TARGETS = {
 
 function updateDocButtonLabel() {
   if (!docButton || !docOutput) return;
-  setButtonLabel(docButton, `Konversi ke ${docOutput.value.toUpperCase()}`);
+  setButtonLabel(docButton, `Ubah ke ${docOutput.value.toUpperCase()}`);
   syncDocPresetPills();
 }
 docOutput?.addEventListener('change', updateDocButtonLabel);
@@ -799,7 +798,7 @@ $('#process-url')?.addEventListener('click', async () => {
     showStatus('Permintaan diterima. Sedang menyiapkan media sebelum konversi.', 'success', 'Menunggu pemrosesan');
     await watchJob(data);
   } catch (error) { showStatus(error.message, 'error'); }
-  finally { button.disabled = false; setButtonLabel(button, 'Proses & Unduh'); }
+  finally { button.disabled = false; setButtonLabel(button, 'Unduh sekarang'); }
 });
 
 uploadButton?.addEventListener('click', async () => {
