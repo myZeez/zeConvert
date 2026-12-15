@@ -315,22 +315,47 @@ a { color: inherit; text-decoration: none; }
 .pv-headline {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: clamp(2.5rem, 6.2vw, 4.7rem);
+  font-size: clamp(2rem, 4.5vw, 3.65rem);
   font-weight: 800;
-  line-height: 0.96;
+  line-height: 1.04;
   letter-spacing: -0.045em;
   color: var(--cv-ink);
 }
 .pv-line { display: block; }
 .pv-line-mid {
   position: relative;
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 1.2em;
+  line-height: 1.08;
+  white-space: nowrap;
 }
+#pv-h1-main {
+  display: inline-block;
+  min-height: 1.08em;
+}
+.hero-typed {
+  color: var(--cv-violet);
+}
+.hero-caret {
+  display: inline-block;
+  width: 3px;
+  height: 0.85em;
+  margin-left: 3px;
+  vertical-align: -0.08em;
+  border-radius: 2px;
+  background: var(--cv-violet);
+  animation: pv-caret-blink 0.9s steps(1) infinite;
+}
+.hero-caret.is-typing { animation: none; opacity: 1; }
+@keyframes pv-caret-blink { 50% { opacity: 0; } }
 .pv-line-last {
-  display: block;
-  margin-top: 6px;
-  font-size: 1.12em;
-  line-height: 0.95;
+  position: relative;
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 1.14em;
+  line-height: 1;
   letter-spacing: -0.05em;
   white-space: nowrap;
 }
@@ -1387,6 +1412,10 @@ footer p { margin: 0; font-size: 13px; color: var(--cv-muted); }
 @media (max-width: 768px) {
   .page { padding: 0 16px 56px; }
   .topbar { height: auto; padding: 14px 0; }
+  .pv-line-mid {
+    white-space: normal;
+    min-height: 2.25em;
+  }
   .pv-arrow-btn { display: none; }
   .pv-toggle-hint { display: none; }
   .feature-selector { grid-template-columns: 1fr; gap: 10px; }

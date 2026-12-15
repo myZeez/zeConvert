@@ -65,10 +65,11 @@ let previewSourceValue = null;
 
   const pairs = [
     { src: 'video', dst: 'musik' },
-    { src: 'PDF', dst: 'Word (.docx)' },
-    { src: 'Word', dst: 'PDF rapi' },
-    { src: 'gambar', dst: 'PNG, WebP & SVG' },
-    { src: 'tautan media', dst: 'MP4 HD' },
+    { src: 'PDF', dst: 'Word' },
+    { src: 'Word', dst: 'PDF' },
+    { src: 'JPG', dst: 'PNG' },
+    { src: 'foto', dst: 'WebP' },
+    { src: 'link', dst: 'MP4' },
   ];
 
   let pairIndex = 0;
