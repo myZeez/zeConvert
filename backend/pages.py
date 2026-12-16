@@ -45,6 +45,30 @@ HOME_PAGES = {
 <h2>Mengapa Foto Tetap 100% Privat?</h2>
 <p>Seluruh proses pemisahan latar belakang berjalan langsung di browser perangkatmu menggunakan WebAssembly/WebGPU. Foto tidak pernah dikirim ke server pihak ketiga sehingga aman untuk pas foto, dokumen identitas, maupun foto produk toko online.</p>""",
     },
+    "gabungkan-pdf": {
+        "title": "Gabungkan PDF Online Gratis (Merge PDF) — zeConvert",
+        "description": "Gabungkan beberapa file PDF menjadi satu dokumen secara online, gratis, cepat, tanpa watermark, dan bisa atur urutan halaman.",
+        "h1": "Gabungkan beberapa PDF",
+        "sub": "Satukan 2 hingga 30 file PDF menjadi satu berkas utuh. Atur urutan naik-turun lalu unduh langsung tanpa watermark.",
+        "default_tab": "document",
+        "default_doc_sub": "merge",
+        "default_img_out": "png",
+        "default_doc_out": "docx",
+        "extra": """<h2>Cara Menggabungkan File PDF di zeConvert</h2>
+<ol><li>Pilih dua atau lebih berkas <strong>.pdf</strong> dari perangkatmu.</li><li>Gunakan tombol panah atas/bawah untuk mengatur urutan dokumen sesuai keinginan.</li><li>Isi nama file hasil (opsional) lalu klik <strong>Gabungkan PDF</strong> untuk langsung mengunduh hasilnya.</li></ol>""",
+    },
+    "tanda-tangan-pdf": {
+        "title": "Tanda Tangan Digital PDF Online Gratis — zeConvert",
+        "description": "Buat tanda tangan digital langsung di browser atau unggah gambar TTD, tempel tepat di halaman PDF yang diinginkan, lalu unduh gratis tanpa watermark.",
+        "h1": "Tanda tangan digital PDF",
+        "sub": "Gambar tanda tangan langsung dari HP atau laptop, geser posisinya tepat di atas halaman PDF, lalu simpan hasilnya.",
+        "default_tab": "document",
+        "default_doc_sub": "sign",
+        "default_img_out": "png",
+        "default_doc_out": "docx",
+        "extra": """<h2>Cara Menempelkan Tanda Tangan di PDF</h2>
+<ol><li>Unggah dokumen <strong>.pdf</strong> yang ingin ditandatangani.</li><li>Gambar tanda tangan langsung pada papan kanvas (atau unggah gambar TTD PNG transparan).</li><li>Pilih halaman tujuan, geser kotak tanda tangan ke posisi yang pas, atur ukurannya, lalu klik <strong>Tempel TTD &amp; Download PDF</strong>.</li></ol>""",
+    },
     "pdf-ke-word": {
         "title": "Convert PDF ke Word (.docx) Online Gratis — zeConvert",
         "description": "Ubah file PDF menjadi dokumen Microsoft Word (.docx) yang mudah diedit secara gratis, cepat, tanpa daftar akun, dan privat.",
@@ -218,6 +242,8 @@ FOOTER_NAV = (
     '<nav class="foot-nav" aria-label="Tautan situs">'
     '<a href="/">Beranda</a>'
     '<a href="/hapus-background">Hapus Background</a>'
+    '<a href="/gabungkan-pdf">Gabungkan PDF</a>'
+    '<a href="/tanda-tangan-pdf">Tanda Tangan PDF</a>'
     '<a href="/pdf-ke-word">PDF ke Word</a>'
     '<a href="/word-ke-pdf">Word ke PDF</a>'
     '<a href="/konverter-gambar">Konverter Gambar</a>'
@@ -251,7 +277,7 @@ STATIC_TEMPLATE = """<!doctype html>
 <meta name="google-site-verification" content="o4V1oDVHP1ENSbv76zl0R63IEom_5_UqDFhKH93oFA4">
 <meta name="google-adsense-account" content="ca-pub-6898176272342462">
 {ad_script}
-<link rel="stylesheet" href="/static/style.css?v=32"></head>
+<link rel="stylesheet" href="/static/style.css?v=33"></head>
 <body><div class="cv-root"><div class="cv-surface-wrap"><div class="cv-grid" aria-hidden="true"></div><div class="page"><header class="topbar"><a class="brand" href="/">{logo}<span>ze<b>Convert</b></span></a>{top_nav}</header>
 <main class="card prose">{body}</main><footer>{nav}<p>Gunakan hanya untuk berkas dan konten yang kamu miliki atau berhak kamu proses.</p></footer></div></div></div></body></html>"""
 
@@ -287,6 +313,7 @@ def render_home(slug: str, host: str | None = None) -> str | None:
         "DEFAULT_TAB": html.escape(active_tab, quote=True),
         "DEFAULT_IMG_OUT": html.escape(meta.get("default_img_out", "png"), quote=True),
         "DEFAULT_DOC_OUT": html.escape(meta.get("default_doc_out", "docx"), quote=True),
+        "DEFAULT_DOC_SUB": html.escape(meta.get("default_doc_sub", "convert"), quote=True),
         "RADIO_MEDIA_ATTR": r_media,
         "RADIO_IMAGE_ATTR": r_image,
         "RADIO_DOC_ATTR": r_doc,

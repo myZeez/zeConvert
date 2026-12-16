@@ -1333,3 +1333,408 @@ updateDocButtonLabel();
     }, 60);
   });
 })();
+
+/* Document sub-tabs: Convert | Merge PDF | Digital Signature PDF */
+(function initDocTools() {
+  const subBtns = Array.from(document.querySelectorAll('[data-doc-sub]'));
+  const panes = {
+    convert: $('#doc-convert-pane'),
+    merge: $('#doc-merge-pane'),
+    sign: $('#doc-sign-pane'),
+  };
+
+  function setDocSub(name) {
+    const key = panes[name] ? name : 'convert';
+    for (const btn of subBtns) {
+      const active = btn.dataset.docSub === key;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+    Object.entries(panes).forEach(([k, el]) => {
+      el?.classList.toggle('hidden', k !== key);
+    });
+  }
+
+  subBtns.forEach((btn) => btn.addEventListener('click', () => setDocSub(btn.dataset.docSub)));
+  const defaultSub = converterHub?.dataset.defaultDocSub;
+  if (defaultSub && panes[defaultSub]) setDocSub(defaultSub);
+
+  /* --- 1. Merge PDF --- */
+  const mergeDrop = $('#merge-drop-zone');
+  const mergeInput = $('#merge-files');
+  const mergeList = $('#merge-list');
+  const mergeLabel = $('#merge-label');
+  const mergeFilename = $('#merge-filename');
+  const mergeClear = $('#merge-clear');
+  const mergeBtn = $('#process-merge');
+  let mergeFiles = [];
+
+  function renderMergeList() {
+    if (!mergeList || !mergeBtn) return;
+    mergeList.innerHTML = '';
+    mergeList.classList.toggle('hidden', mergeFiles.length === 0);
+    mergeClear?.classList.toggle('hidden', mergeFiles.length === 0);
+    mergeDrop?.classList.toggle('has-file', mergeFiles.length > 0);
+    mergeBtn.disabled = mergeFiles.length < 2;
+    if (mergeLabel) {
+      mergeLabel.textContent = mergeFiles.length === 0
+        ? 'Pilih 2 atau lebih file PDF untuk digabungkan'
+        : `${mergeFiles.length} file PDF siap digabungkan (klik untuk tambah lagi)`;
+    }
+    mergeFiles.forEach((file, idx) => {
+      const li = document.createElement('li');
+      li.className = 'merge-item';
+      const mb = (file.size / 1024 / 1024).toFixed(2);
+      li.innerHTML = `
+        <div class="merge-info">
+          <span class="merge-idx">${idx + 1}</span>
+          <span class="merge-name" title="${file.name.replace(/"/g, '&quot;')}">${file.name}</span>
+          <span class="merge-size">${mb} MB</span>
+        </div>
+        <div class="merge-actions">
+          <button type="button" class="merge-act-btn up" ${idx === 0 ? 'disabled' : ''} title="Naikkan urutan" aria-label="Naikkan">↑</button>
+          <button type="button" class="merge-act-btn down" ${idx === mergeFiles.length - 1 ? 'disabled' : ''} title="Turunkan urutan" aria-label="Turunkan">↓</button>
+          <button type="button" class="merge-act-btn del" title="Hapus file" aria-label="Hapus">×</button>
+        </div>`;
+      li.querySelector('.up')?.addEventListener('click', () => {
+        if (idx > 0) { [mergeFiles[idx - 1], mergeFiles[idx]] = [mergeFiles[idx], mergeFiles[idx - 1]]; renderMergeList(); }
+      });
+      li.querySelector('.down')?.addEventListener('click', () => {
+        if (idx < mergeFiles.length - 1) { [mergeFiles[idx + 1], mergeFiles[idx]] = [mergeFiles[idx], mergeFiles[idx + 1]]; renderMergeList(); }
+      });
+      li.querySelector('.del')?.addEventListener('click', () => {
+        mergeFiles.splice(idx, 1);
+        renderMergeList();
+      });
+      mergeList.appendChild(li);
+    });
+  }
+
+  function addMergeFiles(fileList) {
+    const incoming = Array.from(fileList || []).filter((f) => f.name.toLowerCase().endsWith('.pdf'));
+    if (!incoming.length) {
+      showStatus('Hanya file berformat .pdf yang bisa digabungkan.', 'error', 'Format tidak cocok');
+      return;
+    }
+    mergeFiles = mergeFiles.concat(incoming).slice(0, 30);
+    renderMergeList();
+  }
+
+  mergeInput?.addEventListener('change', () => { addMergeFiles(mergeInput.files); mergeInput.value = ''; });
+  ['dragenter', 'dragover'].forEach((ev) => mergeDrop?.addEventListener(ev, (e) => { e.preventDefault(); mergeDrop.classList.add('drag'); }));
+  ['dragleave', 'drop'].forEach((ev) => mergeDrop?.addEventListener(ev, (e) => {
+    e.preventDefault();
+    mergeDrop.classList.remove('drag');
+    if (ev === 'drop') addMergeFiles(e.dataTransfer?.files);
+  }));
+  mergeClear?.addEventListener('click', () => { mergeFiles = []; renderMergeList(); });
+
+  mergeBtn?.addEventListener('click', async () => {
+    if (mergeFiles.length < 2) return;
+    mergeBtn.disabled = true;
+    setButtonLabel(mergeBtn, 'Menggabungkan…');
+    showStatus(`Menggabungkan ${mergeFiles.length} file PDF…`, 'info', 'Memproses');
+    try {
+      const form = new FormData();
+      mergeFiles.forEach((f) => form.append('files', f));
+      form.append('filename', (mergeFilename?.value || 'gabungan.pdf').trim() || 'gabungan.pdf');
+      const response = await fetch('/api/pdf/merge', { method: 'POST', body: form });
+      if (!response.ok) {
+        let msg = 'Gagal menggabungkan PDF.';
+        try { const err = await response.json(); msg = errorText(err.detail, msg); } catch {}
+        throw new Error(msg);
+      }
+      const blob = await response.blob();
+      const outName = decodeURIComponent(response.headers.get('X-Output-Name') || 'gabungan.pdf');
+      const totalPages = response.headers.get('X-Total-Pages');
+      const url = URL.createObjectURL(blob);
+      triggerBrowserDownload(url, outName);
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+      showStatus(
+        `Berhasil menggabungkan ${mergeFiles.length} PDF${totalPages ? ` (${totalPages} halaman)` : ''} → ${outName}`,
+        'success',
+        'Selesai'
+      );
+    } catch (error) {
+      showStatus(error.message || 'Gagal menggabungkan PDF.', 'error', 'Gagal');
+    } finally {
+      mergeBtn.disabled = mergeFiles.length < 2;
+      setButtonLabel(mergeBtn, 'Gabungkan PDF');
+    }
+  });
+
+  /* --- 2. Digital Signature PDF --- */
+  const signDrop = $('#sign-drop-zone');
+  const signPdfInput = $('#sign-pdf-file');
+  const signPdfLabel = $('#sign-pdf-label');
+  const modeDrawBtn = $('#sign-mode-draw');
+  const modeUploadBtn = $('#sign-mode-upload');
+  const drawWrap = $('#sign-draw-wrap');
+  const uploadWrap = $('#sign-upload-wrap');
+  const canvas = $('#sign-canvas');
+  const clearBtn = $('#sign-clear');
+  const inkDots = Array.from(document.querySelectorAll('.ink-dot'));
+  const signImgInput = $('#sign-img-file');
+  const signImgLabel = $('#sign-img-label');
+
+  const previewWrap = $('#sign-preview-wrap');
+  const prevPageBtn = $('#sign-prev-page');
+  const nextPageBtn = $('#sign-next-page');
+  const pageInfo = $('#sign-page-info');
+  const sizeSlider = $('#sign-size');
+  const stage = $('#sign-stage');
+  const pageImg = $('#sign-page-img');
+  const overlay = $('#sign-overlay');
+  const overlayImg = $('#sign-overlay-img');
+  const signBtn = $('#process-sign');
+
+  let signPdfFile = null;
+  let signPage = 1;
+  let signTotalPages = 1;
+  let signSourceMode = 'draw';
+  let inkColor = '#14151f';
+  let hasDrawn = false;
+  let uploadedSigFile = null;
+  let uploadedSigUrl = null;
+  let sigPos = { x: 0.60, y: 0.74, width: 0.26 };
+
+  function hasValidSignature() {
+    return signSourceMode === 'draw' ? hasDrawn : Boolean(uploadedSigFile);
+  }
+
+  function syncSignButton() {
+    if (signBtn) signBtn.disabled = !(signPdfFile && hasValidSignature());
+  }
+
+  function applyOverlayStyle() {
+    if (!overlay) return;
+    overlay.style.left = `${(sigPos.x * 100).toFixed(2)}%`;
+    overlay.style.top = `${(sigPos.y * 100).toFixed(2)}%`;
+    overlay.style.width = `${(sigPos.width * 100).toFixed(2)}%`;
+  }
+
+  function refreshOverlayImage() {
+    if (!overlay || !overlayImg) return;
+    if (!hasValidSignature()) {
+      overlay.classList.add('hidden');
+      syncSignButton();
+      return;
+    }
+    if (signSourceMode === 'draw' && canvas) {
+      overlayImg.src = canvas.toDataURL('image/png');
+    } else if (uploadedSigUrl) {
+      overlayImg.src = uploadedSigUrl;
+    }
+    overlay.classList.remove('hidden');
+    applyOverlayStyle();
+    syncSignButton();
+  }
+
+  /* Canvas drawing */
+  const ctx = canvas?.getContext('2d');
+  let drawing = false;
+  function canvasPoint(e) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * canvas.width,
+      y: ((e.clientY - rect.top) / rect.height) * canvas.height,
+    };
+  }
+  canvas?.addEventListener('pointerdown', (e) => {
+    if (!ctx) return;
+    drawing = true;
+    canvas.setPointerCapture(e.pointerId);
+    const pt = canvasPoint(e);
+    ctx.beginPath();
+    ctx.moveTo(pt.x, pt.y);
+    ctx.strokeStyle = inkColor;
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+  });
+  canvas?.addEventListener('pointermove', (e) => {
+    if (!drawing || !ctx) return;
+    const pt = canvasPoint(e);
+    ctx.lineTo(pt.x, pt.y);
+    ctx.stroke();
+    hasDrawn = true;
+  });
+  const endDraw = () => {
+    if (!drawing) return;
+    drawing = false;
+    refreshOverlayImage();
+  };
+  canvas?.addEventListener('pointerup', endDraw);
+  canvas?.addEventListener('pointercancel', endDraw);
+
+  clearBtn?.addEventListener('click', () => {
+    if (ctx && canvas) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    hasDrawn = false;
+    refreshOverlayImage();
+  });
+
+  inkDots.forEach((dot) => dot.addEventListener('click', () => {
+    inkColor = dot.dataset.ink || '#14151f';
+    inkDots.forEach((d) => d.classList.toggle('is-active', d === dot));
+  }));
+
+  modeDrawBtn?.addEventListener('click', () => {
+    signSourceMode = 'draw';
+    modeDrawBtn.classList.add('is-active');
+    modeUploadBtn?.classList.remove('is-active');
+    drawWrap?.classList.remove('hidden');
+    uploadWrap?.classList.add('hidden');
+    refreshOverlayImage();
+  });
+  modeUploadBtn?.addEventListener('click', () => {
+    signSourceMode = 'upload';
+    modeUploadBtn.classList.add('is-active');
+    modeDrawBtn?.classList.remove('is-active');
+    uploadWrap?.classList.remove('hidden');
+    drawWrap?.classList.add('hidden');
+    refreshOverlayImage();
+  });
+
+  signImgInput?.addEventListener('change', () => {
+    const file = signImgInput.files?.[0];
+    if (!file) return;
+    uploadedSigFile = file;
+    if (uploadedSigUrl) URL.revokeObjectURL(uploadedSigUrl);
+    uploadedSigUrl = URL.createObjectURL(file);
+    if (signImgLabel) signImgLabel.textContent = `${file.name} siap ditempel`;
+    refreshOverlayImage();
+  });
+
+  /* Load PDF page preview from backend */
+  async function loadPdfPreview(pageNum) {
+    if (!signPdfFile) return;
+    const form = new FormData();
+    form.append('file', signPdfFile);
+    form.append('page', String(pageNum));
+    showStatus(`Memuat pratinjau halaman ${pageNum}…`, 'info', 'Pratinjau');
+    try {
+      const response = await fetch('/api/pdf/preview', { method: 'POST', body: form });
+      const data = await response.json();
+      if (!response.ok) throw new Error(errorText(data.detail, 'Gagal memuat pratinjau PDF.'));
+      signPage = data.page;
+      signTotalPages = data.total_pages;
+      if (pageImg) pageImg.src = data.image;
+      if (pageInfo) pageInfo.textContent = `Halaman ${signPage} / ${signTotalPages}`;
+      if (prevPageBtn) prevPageBtn.disabled = signPage <= 1;
+      if (nextPageBtn) nextPageBtn.disabled = signPage >= signTotalPages;
+      previewWrap?.classList.remove('hidden');
+      refreshOverlayImage();
+      showStatus('Pratinjau PDF siap. Geser posisi tanda tangan langsung di atas halaman.', 'success', 'Siap');
+    } catch (error) {
+      showStatus(error.message || 'Gagal membaca file PDF.', 'error', 'Gagal');
+    }
+  }
+
+  function pickSignPdf(file) {
+    if (!file || !file.name.toLowerCase().endsWith('.pdf')) {
+      showStatus('Pilih file dokumen berformat .pdf.', 'error', 'Format tidak cocok');
+      return;
+    }
+    signPdfFile = file;
+    signPage = 1;
+    signDrop?.classList.add('has-file');
+    if (signPdfLabel) signPdfLabel.textContent = `${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
+    syncSignButton();
+    loadPdfPreview(1);
+  }
+
+  signPdfInput?.addEventListener('change', () => pickSignPdf(signPdfInput.files?.[0]));
+  ['dragenter', 'dragover'].forEach((ev) => signDrop?.addEventListener(ev, (e) => { e.preventDefault(); signDrop.classList.add('drag'); }));
+  ['dragleave', 'drop'].forEach((ev) => signDrop?.addEventListener(ev, (e) => {
+    e.preventDefault();
+    signDrop.classList.remove('drag');
+    if (ev === 'drop') pickSignPdf(e.dataTransfer?.files?.[0]);
+  }));
+
+  prevPageBtn?.addEventListener('click', () => { if (signPage > 1) loadPdfPreview(signPage - 1); });
+  nextPageBtn?.addEventListener('click', () => { if (signPage < signTotalPages) loadPdfPreview(signPage + 1); });
+  sizeSlider?.addEventListener('input', () => {
+    sigPos.width = Number(sizeSlider.value) / 100;
+    sigPos.x = Math.min(sigPos.x, Math.max(0, 1 - sigPos.width));
+    applyOverlayStyle();
+  });
+
+  /* Drag signature overlay on PDF stage */
+  let dragState = null;
+  overlay?.addEventListener('pointerdown', (e) => {
+    if (!stage) return;
+    e.preventDefault();
+    overlay.setPointerCapture(e.pointerId);
+    const sRect = stage.getBoundingClientRect();
+    const oRect = overlay.getBoundingClientRect();
+    dragState = {
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: sigPos.x,
+      origY: sigPos.y,
+      stageW: sRect.width,
+      stageH: sRect.height,
+      ovW: oRect.width / sRect.width,
+      ovH: oRect.height / sRect.height,
+    };
+  });
+  overlay?.addEventListener('pointermove', (e) => {
+    if (!dragState) return;
+    const dx = (e.clientX - dragState.startX) / dragState.stageW;
+    const dy = (e.clientY - dragState.startY) / dragState.stageH;
+    sigPos.x = Math.max(0, Math.min(1 - dragState.ovW, dragState.origX + dx));
+    sigPos.y = Math.max(0, Math.min(1 - dragState.ovH, dragState.origY + dy));
+    applyOverlayStyle();
+  });
+  const stopDrag = () => { dragState = null; };
+  overlay?.addEventListener('pointerup', stopDrag);
+  overlay?.addEventListener('pointercancel', stopDrag);
+
+  signBtn?.addEventListener('click', async () => {
+    if (!signPdfFile || !hasValidSignature()) return;
+    signBtn.disabled = true;
+    setButtonLabel(signBtn, 'Menempelkan TTD…');
+    showStatus('Menempelkan tanda tangan digital ke halaman PDF…', 'info', 'Memproses');
+    try {
+      let sigBlob = null;
+      if (signSourceMode === 'draw' && canvas) {
+        sigBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+      } else {
+        sigBlob = uploadedSigFile;
+      }
+      if (!sigBlob) throw new Error('Gambar tanda tangan belum siap.');
+
+      const sRect = stage?.getBoundingClientRect();
+      const oRect = overlay?.getBoundingClientRect();
+      const normW = (sRect && oRect && sRect.width > 0) ? (oRect.width / sRect.width) : sigPos.width;
+      const normH = (sRect && oRect && sRect.height > 0) ? (oRect.height / sRect.height) : 0.11;
+
+      const form = new FormData();
+      form.append('file', signPdfFile);
+      form.append('signature', sigBlob, 'signature.png');
+      form.append('page', String(signPage));
+      form.append('x', sigPos.x.toFixed(4));
+      form.append('y', sigPos.y.toFixed(4));
+      form.append('width', normW.toFixed(4));
+      form.append('height', normH.toFixed(4));
+
+      const response = await fetch('/api/pdf/sign', { method: 'POST', body: form });
+      if (!response.ok) {
+        let msg = 'Gagal menempelkan tanda tangan.';
+        try { const err = await response.json(); msg = errorText(err.detail, msg); } catch {}
+        throw new Error(msg);
+      }
+      const blob = await response.blob();
+      const outName = decodeURIComponent(response.headers.get('X-Output-Name') || 'dokumen-ttd.pdf');
+      const url = URL.createObjectURL(blob);
+      triggerBrowserDownload(url, outName);
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+      showStatus(`Tanda tangan berhasil ditempel di halaman ${signPage} → ${outName}`, 'success', 'Selesai');
+    } catch (error) {
+      showStatus(error.message || 'Gagal menempelkan tanda tangan.', 'error', 'Gagal');
+    } finally {
+      syncSignButton();
+      setButtonLabel(signBtn, 'Tempel TTD & Download PDF');
+    }
+  });
+})();

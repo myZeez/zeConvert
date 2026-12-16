@@ -10,8 +10,8 @@
   <meta name="google-site-verification" content="o4V1oDVHP1ENSbv76zl0R63IEom_5_UqDFhKH93oFA4">
   <meta name="google-adsense-account" content="ca-pub-6898176272342462">
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6898176272342462" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="/static/style.css?v=32">
-  <script src="/static/loader.js?v=6" defer></script><script src="/static/app.js?v=25" defer></script>
+  <link rel="stylesheet" href="/static/style.css?v=33">
+  <script src="/static/loader.js?v=6" defer></script><script src="/static/app.js?v=26" defer></script>
 </head>
 <body>
 <div class="cv-root is-mono" id="cv-root">
@@ -35,7 +35,7 @@
 
   <div class="layout" id="layout">
     <main class="main">
-      <section class="hero-stage" id="converter-tabs" data-default-tab="{{DEFAULT_TAB}}" data-default-img-out="{{DEFAULT_IMG_OUT}}" data-default-doc-out="{{DEFAULT_DOC_OUT}}">
+      <section class="hero-stage" id="converter-tabs" data-default-tab="{{DEFAULT_TAB}}" data-default-img-out="{{DEFAULT_IMG_OUT}}" data-default-doc-out="{{DEFAULT_DOC_OUT}}" data-default-doc-sub="{{DEFAULT_DOC_SUB}}">
         <div class="hero-fold">
         <div class="pv-hero-wrap">
           <div class="pv-copy-halo" aria-hidden="true"></div>
@@ -191,7 +191,7 @@
               </span>
               <span class="feature-text">
                 <span class="feature-title">Dokumen</span>
-                <span class="feature-meta">PDF dan Word</span>
+                <span class="feature-meta">PDF, Word, Gabung, TTD</span>
               </span>
               <span class="feature-check" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
@@ -387,44 +387,172 @@
             </div>
 
             <!-- WORKSPACE 3: DOKUMEN -->
-            <div class="workspace-slot" id="panel-doc" role="region" aria-label="Konversi Dokumen" {{PANEL_DOC_ATTR}}>
+            <div class="workspace-slot" id="panel-doc" role="region" aria-label="Alat Dokumen dan PDF" {{PANEL_DOC_ATTR}}>
               <div class="workspace-box">
-                <label id="doc-drop-zone" class="drop-zone" for="doc-file">
-                  <span class="drop-icon-box" aria-hidden="true">
-                    <svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/></svg>
-                  </span>
-                  <strong id="doc-file-label">Pilih file PDF, Word (.docx), atau teks (.txt)</strong>
-                  <span class="muted" id="doc-drop-hint">Opsi hasil akan menyesuaikan otomatis dengan file yang kamu pilih</span>
-                  <span class="drop-pick-cta">Pilih dokumen</span>
-                  <input id="doc-file" type="file" accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain">
-                </label>
+                <div class="workspace-head">
+                  <div class="submode-pills" role="group" aria-label="Pilih alat dokumen">
+                    <button type="button" class="submode-btn is-active" id="doc-sub-convert" data-doc-sub="convert" aria-pressed="true">
+                      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                      <span>Konversi</span>
+                    </button>
+                    <button type="button" class="submode-btn" id="doc-sub-merge" data-doc-sub="merge" aria-pressed="false">
+                      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="10" rx="1.5"/><rect x="13" y="11" width="8" height="10" rx="1.5"/><path d="M11 8h4a2 2 0 0 1 2 2v1"/></svg>
+                      <span>Gabungkan PDF</span>
+                    </button>
+                    <button type="button" class="submode-btn" id="doc-sub-sign" data-doc-sub="sign" aria-pressed="false">
+                      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+                      <span>Tanda Tangan PDF</span>
+                    </button>
+                  </div>
+                  <span class="workspace-hint">Tanpa watermark</span>
+                </div>
 
-                <div class="control-bar">
-                  <div class="control-fields">
-                    <div class="field-group">
-                      <label for="doc-output">Ubah menjadi</label>
-                      <select id="doc-output">
-                        <option value="docx">Word (.docx) — bisa diedit</option>
-                        <option value="pdf">PDF — rapi &amp; siap cetak</option>
-                        <option value="png">Gambar PNG (multi-halaman jadi ZIP)</option>
-                        <option value="jpg">Gambar JPG (multi-halaman jadi ZIP)</option>
-                        <option value="webp">Gambar WebP (multi-halaman jadi ZIP)</option>
-                        <option value="txt">Teks biasa (.txt)</option>
-                      </select>
+                <!-- Sub-pane 3A: Konversi Dokumen -->
+                <div id="doc-convert-pane" class="doc-pane">
+                  <label id="doc-drop-zone" class="drop-zone" for="doc-file">
+                    <span class="drop-icon-box" aria-hidden="true">
+                      <svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/></svg>
+                    </span>
+                    <strong id="doc-file-label">Pilih file PDF, Word (.docx), atau teks (.txt)</strong>
+                    <span class="muted" id="doc-drop-hint">Opsi hasil akan menyesuaikan otomatis dengan file yang kamu pilih</span>
+                    <span class="drop-pick-cta">Pilih dokumen</span>
+                    <input id="doc-file" type="file" accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain">
+                  </label>
+
+                  <div class="control-bar">
+                    <div class="control-fields">
+                      <div class="field-group">
+                        <label for="doc-output">Ubah menjadi</label>
+                        <select id="doc-output">
+                          <option value="docx">Word (.docx) — bisa diedit</option>
+                          <option value="pdf">PDF — rapi &amp; siap cetak</option>
+                          <option value="png">Gambar PNG (multi-halaman jadi ZIP)</option>
+                          <option value="jpg">Gambar JPG (multi-halaman jadi ZIP)</option>
+                          <option value="webp">Gambar WebP (multi-halaman jadi ZIP)</option>
+                          <option value="txt">Teks biasa (.txt)</option>
+                        </select>
+                      </div>
+                      <div class="field-group">
+                        <label for="doc-quality">Kualitas hasil</label>
+                        <select id="doc-quality">
+                          <option value="high">Tajam</option>
+                          <option value="standard" selected>Standar (Disarankan)</option>
+                          <option value="compact">Ukuran kecil</option>
+                        </select>
+                      </div>
                     </div>
-                    <div class="field-group">
-                      <label for="doc-quality">Kualitas hasil</label>
-                      <select id="doc-quality">
-                        <option value="high">Tajam</option>
-                        <option value="standard" selected>Standar (Disarankan)</option>
-                        <option value="compact">Ukuran kecil</option>
-                      </select>
+                    <div class="control-actions">
+                      <button id="process-doc" class="button primary" type="button" disabled>
+                        <span class="btn-text">Ubah ke DOCX</span>
+                      </button>
                     </div>
                   </div>
-                  <div class="control-actions">
-                    <button id="process-doc" class="button primary" type="button" disabled>
-                      <span class="btn-text">Ubah ke DOCX</span>
-                    </button>
+                </div>
+
+                <!-- Sub-pane 3B: Gabungkan PDF -->
+                <div id="doc-merge-pane" class="doc-pane hidden">
+                  <label id="merge-drop-zone" class="drop-zone" for="merge-files">
+                    <span class="drop-icon-box" aria-hidden="true">
+                      <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="10" rx="1.5"/><rect x="13" y="11" width="8" height="10" rx="1.5"/><path d="M11 8h4a2 2 0 0 1 2 2v1"/></svg>
+                    </span>
+                    <strong id="merge-label">Pilih 2 atau lebih file PDF untuk digabungkan</strong>
+                    <span class="muted">Kamu bisa menambahkan beberapa PDF sekaligus lalu atur urutannya di bawah</span>
+                    <span class="drop-pick-cta">Tambah file PDF</span>
+                    <input id="merge-files" type="file" accept=".pdf,application/pdf" multiple>
+                  </label>
+
+                  <ol id="merge-list" class="merge-list hidden" aria-label="Urutan file PDF"></ol>
+
+                  <div class="control-bar">
+                    <div class="control-fields">
+                      <div class="field-group">
+                        <label for="merge-filename">Nama file hasil</label>
+                        <input id="merge-filename" class="text-input" type="text" value="gabungan.pdf" placeholder="gabungan.pdf">
+                      </div>
+                    </div>
+                    <div class="control-actions">
+                      <button id="merge-clear" class="button ghost small-btn hidden" type="button">Hapus semua</button>
+                      <button id="process-merge" class="button primary" type="button" disabled>
+                        <span class="btn-text">Gabungkan PDF</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Sub-pane 3C: Tanda Tangan Digital PDF -->
+                <div id="doc-sign-pane" class="doc-pane hidden">
+                  <label id="sign-drop-zone" class="drop-zone" for="sign-pdf-file">
+                    <span class="drop-icon-box" aria-hidden="true">
+                      <svg class="icon" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+                    </span>
+                    <strong id="sign-pdf-label">Pilih file PDF yang ingin ditandatangani</strong>
+                    <span class="muted">Pratinjau halaman akan muncul agar kamu bisa menggeser posisi tanda tangan langsung di dokumen</span>
+                    <span class="drop-pick-cta">Pilih file PDF</span>
+                    <input id="sign-pdf-file" type="file" accept=".pdf,application/pdf">
+                  </label>
+
+                  <div class="sign-builder">
+                    <div class="sign-builder-head">
+                      <strong>Buat Tanda Tangan Digital</strong>
+                      <div class="sign-source-tabs">
+                        <button type="button" class="sign-tab is-active" id="sign-mode-draw">Gambar langsung</button>
+                        <button type="button" class="sign-tab" id="sign-mode-upload">Upload gambar TTD</button>
+                      </div>
+                    </div>
+
+                    <div id="sign-draw-wrap" class="sign-pad-wrap">
+                      <canvas id="sign-canvas" class="sign-canvas" width="520" height="170"></canvas>
+                      <div class="sign-pad-bar">
+                        <div class="ink-dots" role="group" aria-label="Warna tinta">
+                          <button type="button" class="ink-dot is-active" data-ink="#14151f" style="background:#14151f" aria-label="Tinta hitam"></button>
+                          <button type="button" class="ink-dot" data-ink="#1d4ed8" style="background:#1d4ed8" aria-label="Tinta biru"></button>
+                          <button type="button" class="ink-dot" data-ink="#5a4ff0" style="background:#5a4ff0" aria-label="Tinta ungu"></button>
+                        </div>
+                        <button type="button" id="sign-clear" class="button ghost small-btn">Hapus goresan</button>
+                      </div>
+                    </div>
+
+                    <div id="sign-upload-wrap" class="sign-upload-wrap hidden">
+                      <label class="drop-zone drop-zone-sm" for="sign-img-file">
+                        <strong id="sign-img-label">Pilih gambar tanda tangan (PNG transparan disarankan)</strong>
+                        <span class="drop-pick-cta">Pilih gambar TTD</span>
+                        <input id="sign-img-file" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp">
+                      </label>
+                    </div>
+                  </div>
+
+                  <div id="sign-preview-wrap" class="sign-preview-wrap hidden">
+                    <div class="sign-preview-bar">
+                      <div class="sign-page-nav">
+                        <button type="button" id="sign-prev-page" class="button ghost small-btn">← Seb.</button>
+                        <span id="sign-page-info" class="sign-page-info">Halaman 1 / 1</span>
+                        <button type="button" id="sign-next-page" class="button ghost small-btn">Ber. →</button>
+                      </div>
+                      <label class="sign-size-wrap" for="sign-size">
+                        <span>Ukuran TTD</span>
+                        <input id="sign-size" type="range" min="12" max="55" value="26">
+                      </label>
+                    </div>
+                    <p class="muted sign-drag-hint">Geser kotak tanda tangan langsung di atas halaman PDF untuk menentukan posisinya.</p>
+                    <div class="sign-stage-scroll">
+                      <div id="sign-stage" class="sign-stage">
+                        <img id="sign-page-img" alt="Pratinjau halaman PDF" draggable="false">
+                        <div id="sign-overlay" class="sign-overlay hidden" role="img" aria-label="Posisi tanda tangan (geser untuk memindahkan)">
+                          <img id="sign-overlay-img" alt="" draggable="false">
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="control-bar">
+                    <div class="control-fields">
+                      <span class="muted" id="sign-status-hint">1) Pilih PDF · 2) Gambar/upload TTD · 3) Geser posisi di halaman</span>
+                    </div>
+                    <div class="control-actions">
+                      <button id="process-sign" class="button primary" type="button" disabled>
+                        <span class="btn-text">Tempel TTD &amp; Download PDF</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -598,6 +726,20 @@
           <span class="tool-tag">AI Browser</span>
           <h3>Hapus Background Foto</h3>
           <p>Hapus latar belakang foto jadi PNG transparan atau warna pas foto langsung di browser.</p>
+        </article>
+      </a>
+      <a class="tool-card-link" href="/gabungkan-pdf">
+        <article class="tool-card">
+          <span class="tool-tag">PDF</span>
+          <h3>Gabungkan PDF</h3>
+          <p>Satukan beberapa file PDF menjadi satu dokumen rapi dan atur urutannya dengan mudah.</p>
+        </article>
+      </a>
+      <a class="tool-card-link" href="/tanda-tangan-pdf">
+        <article class="tool-card">
+          <span class="tool-tag">PDF</span>
+          <h3>Tanda Tangan Digital PDF</h3>
+          <p>Gambar tanda tangan langsung di layar, geser ke posisi yang pas di halaman PDF, lalu unduh.</p>
         </article>
       </a>
       <a class="tool-card-link" href="/pdf-ke-word">

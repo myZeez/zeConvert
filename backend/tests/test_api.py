@@ -753,3 +753,74 @@ def test_stateless_convert_file_and_cold_stream_fallback(client, monkeypatch, tm
         assert cold.status_code == 200
         assert cold.headers.get("content-type", "").startswith("audio/mpeg")
         assert len(cold.content) > 100
+
+
+def test_pdf_merge_preview_and_digital_signature(client, tmp_path):
+    import fitz
+    from PIL import Image
+
+    pdf1 = tmp_path / "satu.pdf"
+    pdf2 = tmp_path / "dua.pdf"
+    for path, text in ((pdf1, "Halaman Pertama"), (pdf2, "Halaman Kedua")):
+        doc = fitz.open()
+        page = doc.new_page()
+        page.insert_text((72, 72), text)
+        doc.save(str(path))
+        doc.close()
+
+    # 1. Merge 2 PDFs
+    with pdf1.open("rb") as f1, pdf2.open("rb") as f2:
+        res = client.post(
+            "/api/pdf/merge",
+            files=[
+                ("files", ("satu.pdf", f1, "application/pdf")),
+                ("files", ("dua.pdf", f2, "application/pdf")),
+            ],
+            data={"filename": "hasil-gabung.pdf"},
+        )
+    assert res.status_code == 200, res.text
+    assert res.content.startswith(b"%PDF-")
+    assert res.headers.get("x-total-pages") == "2"
+    merged_doc = fitz.open(stream=res.content, filetype="pdf")
+    try:
+        assert len(merged_doc) == 2
+        assert "Halaman Pertama" in merged_doc[0].get_text()
+        assert "Halaman Kedua" in merged_doc[1].get_text()
+    finally:
+        merged_doc.close()
+
+    # 2. Preview page 1 of PDF
+    with pdf1.open("rb") as f1:
+        prev = client.post("/api/pdf/preview", files={"file": ("satu.pdf", f1, "application/pdf")}, data={"page": "1"})
+    assert prev.status_code == 200, prev.text
+    pdata = prev.json()
+    assert pdata["page"] == 1
+    assert pdata["total_pages"] == 1
+    assert pdata["image"].startswith("data:image/png;base64,")
+
+    # 3. Sign PDF with PNG signature
+    sig_path = tmp_path / "ttd.png"
+    Image.new("RGBA", (180, 70), (20, 21, 31, 220)).save(sig_path)
+    with pdf1.open("rb") as f1, sig_path.open("rb") as fs:
+        signed = client.post(
+            "/api/pdf/sign",
+            files={
+                "file": ("kontrak.pdf", f1, "application/pdf"),
+                "signature": ("ttd.png", fs, "image/png"),
+            },
+            data={"page": "1", "x": "0.55", "y": "0.72", "width": "0.28", "height": "0.12"},
+        )
+    assert signed.status_code == 200, signed.text
+    assert signed.content.startswith(b"%PDF-")
+    sdoc = fitz.open(stream=signed.content, filetype="pdf")
+    try:
+        assert len(sdoc) == 1
+        assert len(sdoc[0].get_images()) >= 1
+    finally:
+        sdoc.close()
+
+    # 4. SEO pages for new PDF tools
+    for slug, expected_sub in (("/gabungkan-pdf", 'data-default-doc-sub="merge"'), ("/tanda-tangan-pdf", 'data-default-doc-sub="sign"')):
+        page_res = client.get(slug)
+        assert page_res.status_code == 200
+        assert expected_sub in page_res.text

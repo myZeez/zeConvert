@@ -524,3 +524,121 @@ async def process_file_conversion(job_id: str, input_path: Path) -> None:
         output_name=f"{stem}.{actual_ext}",
         output_size=final_path.stat().st_size,
     )
+
+
+def merge_pdfs_sync(input_paths: list[Path], output_path: Path) -> int:
+    import fitz
+
+    if len(input_paths) < 2:
+        raise RuntimeError("Pilih minimal 2 file PDF untuk digabungkan.")
+    if len(input_paths) > 30:
+        raise RuntimeError("Maksimal 30 file PDF dapat digabungkan sekaligus.")
+
+    merged = fitz.open()
+    total_pages = 0
+    try:
+        for idx, path in enumerate(input_paths, start=1):
+            try:
+                src = fitz.open(str(path))
+            except Exception as exc:
+                raise RuntimeError(f"File PDF ke-{idx} tidak dapat dibaca atau rusak.") from exc
+            try:
+                if src.is_encrypted:
+                    raise RuntimeError(f"File PDF ke-{idx} terkunci kata sandi.")
+                pages = len(src)
+                if pages == 0:
+                    raise RuntimeError(f"File PDF ke-{idx} tidak memiliki halaman.")
+                total_pages += pages
+                if total_pages > 500:
+                    raise RuntimeError("Total halaman gabungan dibatasi maksimal 500 halaman.")
+                merged.insert_pdf(src)
+            finally:
+                src.close()
+        merged.save(str(output_path), deflate=True, garbage=3)
+    finally:
+        merged.close()
+    return total_pages
+
+
+def render_pdf_page_preview_sync(input_path: Path, page_num: int = 1) -> dict:
+    import fitz
+
+    try:
+        doc = fitz.open(str(input_path))
+    except Exception as exc:
+        raise RuntimeError("File PDF tidak dapat dibaca atau rusak.") from exc
+
+    try:
+        if doc.is_encrypted:
+            raise RuntimeError("File PDF terkunci kata sandi.")
+        total = len(doc)
+        if total == 0:
+            raise RuntimeError("File PDF kosong.")
+        safe_page = max(1, min(total, int(page_num)))
+        page = doc[safe_page - 1]
+        rect = page.rect
+        scale = min(1.5, 900.0 / max(rect.width, 1.0))
+        pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
+        png_b64 = base64.b64encode(pix.tobytes("png")).decode("ascii")
+        return {
+            "page": safe_page,
+            "total_pages": total,
+            "width": pix.width,
+            "height": pix.height,
+            "image": f"data:image/png;base64,{png_b64}",
+        }
+    finally:
+        doc.close()
+
+
+def sign_pdf_sync(
+    input_path: Path,
+    sig_bytes: bytes,
+    output_path: Path,
+    page_num: int,
+    x: float,
+    y: float,
+    width: float,
+    height: float,
+) -> None:
+    import fitz
+    from PIL import Image
+
+    if not sig_bytes:
+        raise RuntimeError("Gambar tanda tangan kosong.")
+
+    try:
+        sig_img = Image.open(io.BytesIO(sig_bytes)).convert("RGBA")
+        buf = io.BytesIO()
+        sig_img.save(buf, format="PNG")
+        clean_sig = buf.getvalue()
+    except Exception as exc:
+        raise RuntimeError("Gambar tanda tangan tidak valid. Gunakan gambar PNG/JPG.") from exc
+
+    try:
+        doc = fitz.open(str(input_path))
+    except Exception as exc:
+        raise RuntimeError("File PDF tidak dapat dibaca atau rusak.") from exc
+
+    try:
+        if doc.is_encrypted:
+            raise RuntimeError("File PDF terkunci kata sandi.")
+        total = len(doc)
+        if total == 0:
+            raise RuntimeError("File PDF kosong.")
+        if page_num < 1 or page_num > total:
+            raise RuntimeError(f"Nomor halaman harus antara 1 sampai {total}.")
+
+        page = doc[page_num - 1]
+        pw, ph = page.rect.width, page.rect.height
+
+        nx = max(0.0, min(0.95, float(x)))
+        ny = max(0.0, min(0.95, float(y)))
+        nw = max(0.04, min(1.0 - nx, float(width)))
+        nh = max(0.02, min(1.0 - ny, float(height)))
+
+        target_rect = fitz.Rect(nx * pw, ny * ph, (nx + nw) * pw, (ny + nh) * ph)
+        page.insert_image(target_rect, stream=clean_sig, keep_proportion=True, overlay=True)
+        doc.save(str(output_path), deflate=True, garbage=3)
+    finally:
+        doc.close()

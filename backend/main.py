@@ -839,6 +839,201 @@ async def convert_file_stateless(file: UploadFile = File(...), output: str = For
     return StreamingResponse(iter_output(), media_type=media_type, headers=headers)
 
 
+@app.post("/api/pdf/merge")
+async def merge_pdf_endpoint(
+    files: list[UploadFile] = File(...),
+    filename: str = Form("gabungan.pdf"),
+):
+    """Merge multiple uploaded PDF files in the provided order and stream back the combined PDF."""
+    from .file_converter import clean_stem, merge_pdfs_sync
+
+    if len(files) < 2:
+        raise HTTPException(400, "Pilih minimal 2 file PDF untuk digabungkan.")
+    if len(files) > 30:
+        raise HTTPException(400, "Maksimal 30 file PDF sekaligus.")
+
+    temp_inputs: list[Path] = []
+    req_id = uuid.uuid4().hex
+    output_path = OUTPUT_DIR / f"{req_id}_merged.pdf"
+    total_bytes = 0
+    max_total = 100 * 1024 * 1024
+
+    try:
+        for idx, upload in enumerate(files):
+            ext = Path(upload.filename or "").suffix.lower()
+            if ext != ".pdf":
+                raise HTTPException(400, f"File '{upload.filename or idx + 1}' bukan PDF. Hanya file .pdf yang dapat digabungkan.")
+            dest = UPLOAD_DIR / f"{req_id}_{idx}.pdf"
+            temp_inputs.append(dest)
+            file_bytes = 0
+            try:
+                with dest.open("wb") as out:
+                    while chunk := await upload.read(256 * 1024):
+                        file_bytes += len(chunk)
+                        total_bytes += len(chunk)
+                        if total_bytes > max_total:
+                            raise HTTPException(413, "Total ukuran seluruh file PDF maksimal 100 MB.")
+                        out.write(chunk)
+            finally:
+                await upload.close()
+            if file_bytes == 0:
+                raise HTTPException(400, f"File '{upload.filename or idx + 1}' kosong.")
+
+        total_pages = await asyncio.to_thread(merge_pdfs_sync, temp_inputs, output_path)
+    except HTTPException:
+        output_path.unlink(missing_ok=True)
+        raise
+    except RuntimeError as error:
+        output_path.unlink(missing_ok=True)
+        raise HTTPException(422, str(error))
+    except Exception:
+        output_path.unlink(missing_ok=True)
+        raise HTTPException(500, "Gagal menggabungkan file PDF.")
+    finally:
+        for p in temp_inputs:
+            p.unlink(missing_ok=True)
+
+    output_name = f"{clean_stem(filename or 'gabungan')}.pdf"
+    output_size = output_path.stat().st_size
+    headers = {
+        "Content-Disposition": _content_disposition(output_name),
+        "Content-Length": str(output_size),
+        "X-Output-Name": quote(output_name),
+        "X-Output-Size": str(output_size),
+        "X-Output-Kind": "pdf",
+        "X-Total-Pages": str(total_pages),
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+    }
+
+    async def iter_merged():
+        try:
+            with output_path.open("rb") as src:
+                while chunk := src.read(256 * 1024):
+                    yield chunk
+        finally:
+            output_path.unlink(missing_ok=True)
+
+    return StreamingResponse(iter_merged(), media_type="application/pdf", headers=headers)
+
+
+@app.post("/api/pdf/preview")
+async def preview_pdf_endpoint(
+    file: UploadFile = File(...),
+    page: int = Form(1),
+):
+    """Render a single PDF page to PNG data URL for interactive signature placement."""
+    from .file_converter import render_pdf_page_preview_sync
+
+    ext = Path(file.filename or "").suffix.lower()
+    if ext != ".pdf":
+        await file.close()
+        raise HTTPException(400, "Pilih file PDF (.pdf) untuk ditandatangani.")
+
+    req_id = uuid.uuid4().hex
+    input_path = UPLOAD_DIR / f"{req_id}_prev.pdf"
+    total = 0
+    max_bytes = 50 * 1024 * 1024
+    try:
+        with input_path.open("wb") as out:
+            while chunk := await file.read(256 * 1024):
+                total += len(chunk)
+                if total > max_bytes:
+                    raise HTTPException(413, "Ukuran file PDF maksimal 50 MB.")
+                out.write(chunk)
+    finally:
+        await file.close()
+
+    if total == 0:
+        input_path.unlink(missing_ok=True)
+        raise HTTPException(400, "File PDF kosong.")
+
+    try:
+        return await asyncio.to_thread(render_pdf_page_preview_sync, input_path, page)
+    except RuntimeError as error:
+        raise HTTPException(422, str(error))
+    except Exception:
+        raise HTTPException(500, "Gagal memuat pratinjau halaman PDF.")
+    finally:
+        input_path.unlink(missing_ok=True)
+
+
+@app.post("/api/pdf/sign")
+async def sign_pdf_endpoint(
+    file: UploadFile = File(...),
+    signature: UploadFile = File(...),
+    page: int = Form(1),
+    x: float = Form(0.62),
+    y: float = Form(0.76),
+    width: float = Form(0.26),
+    height: float = Form(0.11),
+):
+    """Stamp a digital signature image onto the chosen page/coordinates of a PDF and return it."""
+    from .file_converter import clean_stem, sign_pdf_sync
+
+    ext = Path(file.filename or "").suffix.lower()
+    if ext != ".pdf":
+        await file.close()
+        await signature.close()
+        raise HTTPException(400, "File dokumen harus berformat .pdf.")
+
+    req_id = uuid.uuid4().hex
+    input_path = UPLOAD_DIR / f"{req_id}_sign_in.pdf"
+    output_path = OUTPUT_DIR / f"{req_id}_signed.pdf"
+    total = 0
+    max_bytes = 50 * 1024 * 1024
+    try:
+        with input_path.open("wb") as out:
+            while chunk := await file.read(256 * 1024):
+                total += len(chunk)
+                if total > max_bytes:
+                    raise HTTPException(413, "Ukuran file PDF maksimal 50 MB.")
+                out.write(chunk)
+        sig_bytes = await signature.read(5 * 1024 * 1024 + 1)
+        if len(sig_bytes) > 5 * 1024 * 1024:
+            raise HTTPException(413, "Ukuran gambar tanda tangan maksimal 5 MB.")
+    finally:
+        await file.close()
+        await signature.close()
+
+    if total == 0:
+        input_path.unlink(missing_ok=True)
+        raise HTTPException(400, "File PDF kosong.")
+
+    try:
+        await asyncio.to_thread(sign_pdf_sync, input_path, sig_bytes, output_path, page, x, y, width, height)
+    except RuntimeError as error:
+        output_path.unlink(missing_ok=True)
+        raise HTTPException(422, str(error))
+    except Exception:
+        output_path.unlink(missing_ok=True)
+        raise HTTPException(500, "Gagal menempelkan tanda tangan ke PDF.")
+    finally:
+        input_path.unlink(missing_ok=True)
+
+    output_name = f"{clean_stem(file.filename or 'dokumen')}-ttd.pdf"
+    output_size = output_path.stat().st_size
+    headers = {
+        "Content-Disposition": _content_disposition(output_name),
+        "Content-Length": str(output_size),
+        "X-Output-Name": quote(output_name),
+        "X-Output-Size": str(output_size),
+        "X-Output-Kind": "pdf",
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+    }
+
+    async def iter_signed():
+        try:
+            with output_path.open("rb") as src:
+                while chunk := src.read(256 * 1024):
+                    yield chunk
+        finally:
+            output_path.unlink(missing_ok=True)
+
+    return StreamingResponse(iter_signed(), media_type="application/pdf", headers=headers)
+
+
 @app.post("/api/jobs/download", status_code=202)
 @app.post("/api/jobs/convert", status_code=202)
 @app.post("/api/jobs/url", status_code=202, include_in_schema=False)
