@@ -261,25 +261,19 @@ FOOTER_NAV = (
     "</nav>"
 )
 
-LOGO = ('<svg viewBox="0 0 40 40" fill="none" aria-hidden="true">'
-        '<defs><linearGradient id="zc-pv" x1="4" y1="4" x2="36" y2="36" gradientUnits="userSpaceOnUse">'
-        '<stop stop-color="#7a8bff"/><stop offset="0.55" stop-color="#5a4ff0"/><stop offset="1" stop-color="#8a4ff0"/></linearGradient></defs>'
-        '<rect x="1.5" y="1.5" width="37" height="37" rx="10" fill="url(#zc-pv)"/>'
-        '<path d="M10.5 14l6.5 6-6.5 6" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'
-        '<path d="M20.5 15h9m0 0l-3.2-3.2M29.5 15l-3.2 3.2" stroke="#e7e5fe" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'
-        '<path d="M20 26.5h9.5" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/></svg>')
+LOGO = '<img class="brand-logo" src="/static/logo-zeconvert.png" alt="Logo zeConvert">'
 
 STATIC_TEMPLATE = """<!doctype html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><meta name="theme-color" content="#ffffff">
 <title>{title}</title><meta name="description" content="{description}"><link rel="canonical" href="{canonical}">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 40 40%27 fill=%27none%27%3E%3Cdefs%3E%3ClinearGradient id=%27g%27 x1=%274%27 y1=%274%27 x2=%2736%27 y2=%2736%27 gradientUnits=%27userSpaceOnUse%27%3E%3Cstop stop-color=%27%237a8bff%27/%3E%3Cstop offset=%270.55%27 stop-color=%27%235a4ff0%27/%3E%3Cstop offset=%271%27 stop-color=%27%238a4ff0%27/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x=%271.5%27 y=%271.5%27 width=%2737%27 height=%2737%27 rx=%2710%27 fill=%27url(%23g)%27/%3E%3Cpath d=%27M10.5 14l6.5 6-6.5 6%27 stroke=%27%23ffffff%27 stroke-width=%272.6%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3Cpath d=%27M20.5 15h9m0 0l-3.2-3.2M29.5 15l-3.2 3.2%27 stroke=%27%23e7e5fe%27 stroke-width=%272.4%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3Cpath d=%27M20 26.5h9.5%27 stroke=%27%23ffffff%27 stroke-width=%272.6%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" href="/static/favicon.png"><link rel="apple-touch-icon" href="/static/favicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
 <meta name="google-site-verification" content="o4V1oDVHP1ENSbv76zl0R63IEom_5_UqDFhKH93oFA4">
 <meta name="google-adsense-account" content="ca-pub-6898176272342462">
 {ad_script}
-<link rel="stylesheet" href="/static/style.css?v=34"></head>
+<link rel="stylesheet" href="/static/style.css?v=35"></head>
 <body><div class="cv-root"><div class="cv-surface-wrap"><div class="cv-grid" aria-hidden="true"></div><div class="page"><header class="topbar"><a class="brand" href="/">{logo}<span>ze<b>Convert</b></span></a>{top_nav}</header>
-<main class="card prose">{body}</main><footer>{nav}<p>Gunakan hanya untuk berkas dan konten yang kamu miliki atau berhak kamu proses.</p></footer></div></div></div></body></html>"""
+<main class="card prose">{body}</main><footer>{nav}<div class="footer-studio"><span>Dibuat oleh</span><img class="footer-studio-logo" src="/static/logo-zeproduction.png" alt="zeProduction — Excellence in Creative Production"></div><p>Gunakan hanya untuk berkas dan konten yang kamu miliki atau berhak kamu proses.</p></footer></div></div></div></body></html>"""
 
 
 def _mode_attrs(active: str, current: str) -> tuple[str, str]:
