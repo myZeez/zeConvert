@@ -824,3 +824,19 @@ def test_pdf_merge_preview_and_digital_signature(client, tmp_path):
         page_res = client.get(slug)
         assert page_res.status_code == 200
         assert expected_sub in page_res.text
+
+    # 5. Mobile QR signature page and session relay
+    mob = client.get("/ttd-hp?s=abc12345")
+    assert mob.status_code == 200
+    assert "Gambar Tanda Tangan" in mob.text
+
+    poll_empty = client.get("/api/sign-session/abc12345")
+    assert poll_empty.status_code == 200
+    assert poll_empty.json() == {"ready": False}
+
+    sample_b64 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    push_res = client.post("/api/sign-session/abc12345", json={"image": sample_b64})
+    assert push_res.status_code == 200
+    poll_ready = client.get("/api/sign-session/abc12345")
+    assert poll_ready.status_code == 200
+    assert poll_ready.json() == {"ready": True, "image": sample_b64}

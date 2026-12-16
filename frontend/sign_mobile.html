@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#ffffff">
+  <title>Tanda Tangan dari HP — zeConvert</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
+  <style>
+    :root {
+      --ink: #14151f;
+      --body: #545869;
+      --muted: #8b8e9c;
+      --line: #e4e6f0;
+      --violet: #5a4ff0;
+      --violet-deep: #4639e2;
+      --lav: #e7e5fe;
+      --ok: #15803d;
+      --ok-bg: #ecfdf3;
+      --err: #b42318;
+      --err-bg: #fef3f2;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100svh;
+      background: #f8f8fc;
+      color: var(--ink);
+      font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 16px 16px 28px;
+      min-height: 100svh;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+    }
+    .brand b { color: var(--violet); }
+    .pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--lav);
+      color: var(--violet-deep);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .card {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: #ffffff;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 16px;
+      box-shadow: 0 18px 36px -22px rgba(70, 60, 200, 0.24);
+    }
+    h1 {
+      margin: 0 0 4px;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .sub {
+      margin: 0 0 14px;
+      font-size: 13.5px;
+      color: var(--body);
+    }
+    .pad-box {
+      position: relative;
+      flex: 1;
+      min-height: 260px;
+      border-radius: 14px;
+      border: 1.5px dashed rgba(90, 79, 240, 0.4);
+      background: #ffffff;
+      overflow: hidden;
+    }
+    .pad-hint {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      pointer-events: none;
+      font-size: 14px;
+      font-weight: 600;
+      color: #c2c5d4;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      min-height: 260px;
+      touch-action: none;
+      cursor: crosshair;
+    }
+    .bar {
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .inks { display: flex; align-items: center; gap: 10px; }
+    .ink {
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 0 1.5px var(--line);
+      cursor: pointer;
+    }
+    .ink.active { box-shadow: 0 0 0 2.5px var(--violet); }
+    .actions {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: 1fr 2fr;
+      gap: 10px;
+    }
+    button {
+      font: inherit;
+      height: 46px;
+      border-radius: 999px;
+      font-size: 14.5px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1.5px solid var(--line);
+      background: #ffffff;
+      color: var(--ink);
+    }
+    button.primary {
+      border-color: transparent;
+      background: linear-gradient(110deg, #6d7bff, #5a4ff0 50%, #8a4ff0);
+      color: #ffffff;
+      box-shadow: 0 14px 26px -14px rgba(90, 79, 240, 0.85);
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .status {
+      margin-top: 12px;
+      padding: 11px 14px;
+      border-radius: 12px;
+      font-size: 13.5px;
+      font-weight: 600;
+      display: none;
+    }
+    .status.show { display: block; }
+    .status.ok { background: var(--ok-bg); color: var(--ok); }
+    .status.err { background: var(--err-bg); color: var(--err); }
+    .status.info { background: var(--lav); color: var(--violet-deep); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <svg width="28" height="28" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+          <defs><linearGradient id="g" x1="4" y1="4" x2="36" y2="36" gradientUnits="userSpaceOnUse"><stop stop-color="#7a8bff"/><stop offset="0.55" stop-color="#5a4ff0"/><stop offset="1" stop-color="#8a4ff0"/></linearGradient></defs>
+          <rect x="1.5" y="1.5" width="37" height="37" rx="10" fill="url(#g)"/>
+          <path d="M10.5 14l6.5 6-6.5 6" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M20.5 15h9m0 0l-3.2-3.2M29.5 15l-3.2 3.2" stroke="#e7e5fe" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M20 26.5h9.5" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
+        </svg>
+        <span>ze<b>Convert</b></span>
+      </div>
+      <span class="pill" id="conn-pill">Siap menggambar</span>
+    </header>
+
+    <main class="card">
+      <h1>Gambar Tanda Tangan</h1>
+      <p class="sub">Goreskan tanda tanganmu di kotak putih di bawah, lalu ketuk <strong>Kirim ke Laptop</strong>.</p>
+
+      <div class="pad-box" id="pad-box">
+        <div class="pad-hint" id="pad-hint">Tanda tangan di sini</div>
+        <canvas id="pad"></canvas>
+      </div>
+
+      <div class="bar">
+        <div class="inks" role="group" aria-label="Warna tinta">
+          <button type="button" class="ink active" data-ink="#14151f" style="background:#14151f" aria-label="Hitam"></button>
+          <button type="button" class="ink" data-ink="#1d4ed8" style="background:#1d4ed8" aria-label="Biru"></button>
+          <button type="button" class="ink" data-ink="#5a4ff0" style="background:#5a4ff0" aria-label="Ungu"></button>
+        </div>
+        <span style="font-size:12px;color:var(--muted)">Tips: miringkan HP agar lebih lega</span>
+      </div>
+
+      <div class="actions">
+        <button type="button" id="clear-btn">Hapus</button>
+        <button type="button" id="send-btn" class="primary" disabled>Kirim ke Laptop</button>
+      </div>
+
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+  <script>
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      const sessionId = (params.get('s') || '').replace(/[^a-zA-Z0-9_-]/g, '');
+      const canvas = document.getElementById('pad');
+      const padBox = document.getElementById('pad-box');
+      const padHint = document.getElementById('pad-hint');
+      const clearBtn = document.getElementById('clear-btn');
+      const sendBtn = document.getElementById('send-btn');
+      const statusEl = document.getElementById('status');
+      const connPill = document.getElementById('conn-pill');
+      const inks = Array.from(document.querySelectorAll('.ink'));
+
+      let inkColor = '#14151f';
+      let hasDrawn = false;
+      let drawing = false;
+      const ctx = canvas.getContext('2d');
+
+      function showStatus(msg, kind) {
+        statusEl.textContent = msg;
+        statusEl.className = 'status show ' + kind;
+      }
+
+      if (!sessionId) {
+        showStatus('Kode sesi QR tidak ditemukan. Pindai ulang QR Code dari laptop.', 'err');
+        connPill.textContent = 'Sesi tidak valid';
+        return;
+      }
+
+      function resizeCanvas() {
+        const rect = padBox.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const snapshot = hasDrawn ? canvas.toDataURL('image/png') : null;
+        canvas.width = Math.max(300, Math.round(rect.width * dpr));
+        canvas.height = Math.max(240, Math.round(rect.height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (snapshot) {
+          const img = new Image();
+          img.onload = () => ctx.drawImage(img, 0, 0, rect.width, rect.height);
+          img.src = snapshot;
+        }
+      }
+      resizeCanvas();
+      window.addEventListener('resize', resizeCanvas);
+
+      function pt(e) {
+        const rect = canvas.getBoundingClientRect();
+        return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        drawing = true;
+        canvas.setPointerCapture(e.pointerId);
+        const p = pt(e);
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.strokeStyle = inkColor;
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        padHint.style.display = 'none';
+      });
+      canvas.addEventListener('pointermove', (e) => {
+        if (!drawing) return;
+        const p = pt(e);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+        hasDrawn = true;
+        sendBtn.disabled = false;
+      });
+      const end = () => { drawing = false; };
+      canvas.addEventListener('pointerup', end);
+      canvas.addEventListener('pointercancel', end);
+
+      clearBtn.addEventListener('click', () => {
+        const rect = padBox.getBoundingClientRect();
+        ctx.clearRect(0, 0, rect.width, rect.height);
+        hasDrawn = false;
+        sendBtn.disabled = true;
+        padHint.style.display = 'grid';
+      });
+
+      inks.forEach((btn) => btn.addEventListener('click', () => {
+        inkColor = btn.dataset.ink || '#14151f';
+        inks.forEach((b) => b.classList.toggle('active', b === btn));
+      }));
+
+      function sendViaPeer(dataUrl) {
+        return new Promise((resolve) => {
+          if (typeof window.Peer !== 'function') { resolve(false); return; }
+          let settled = false;
+          const finish = (ok) => { if (!settled) { settled = true; resolve(ok); } };
+          const timer = setTimeout(() => finish(false), 6000);
+          try {
+            const peer = new window.Peer();
+            peer.on('open', () => {
+              const conn = peer.connect('zc-sign-' + sessionId, { reliable: true });
+              conn.on('open', () => {
+                conn.send({ type: 'signature', image: dataUrl });
+                setTimeout(() => { clearTimeout(timer); peer.destroy(); finish(true); }, 350);
+              });
+              conn.on('error', () => { clearTimeout(timer); peer.destroy(); finish(false); });
+            });
+            peer.on('error', () => { clearTimeout(timer); finish(false); });
+          } catch {
+            clearTimeout(timer);
+            finish(false);
+          }
+        });
+      }
+
+      async function sendViaApi(dataUrl) {
+        try {
+          const res = await fetch('/api/sign-session/' + encodeURIComponent(sessionId), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ image: dataUrl }),
+          });
+          return res.ok;
+        } catch {
+          return false;
+        }
+      }
+
+      sendBtn.addEventListener('click', async () => {
+        if (!hasDrawn) return;
+        sendBtn.disabled = true;
+        sendBtn.textContent = 'Mengirim ke Laptop…';
+        showStatus('Mengirim tanda tangan ke layar laptop…', 'info');
+        const dataUrl = canvas.toDataURL('image/png');
+
+        const [p2pOk, apiOk] = await Promise.all([sendViaPeer(dataUrl), sendViaApi(dataUrl)]);
+        if (p2pOk || apiOk) {
+          connPill.textContent = 'Terkirim ✓';
+          showStatus('Tanda tangan berhasil dikirim ke laptop! Cek layar laptopmu sekarang.', 'ok');
+          sendBtn.textContent = 'Kirim Ulang';
+          sendBtn.disabled = false;
+        } else {
+          showStatus('Gagal terhubung ke laptop. Pastikan internet aktif lalu coba lagi.', 'err');
+          sendBtn.textContent = 'Kirim ke Laptop';
+          sendBtn.disabled = false;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

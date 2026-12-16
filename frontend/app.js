@@ -1468,8 +1468,14 @@ updateDocButtonLabel();
   const signPdfInput = $('#sign-pdf-file');
   const signPdfLabel = $('#sign-pdf-label');
   const modeDrawBtn = $('#sign-mode-draw');
+  const modeQrBtn = $('#sign-mode-qr');
   const modeUploadBtn = $('#sign-mode-upload');
   const drawWrap = $('#sign-draw-wrap');
+  const qrWrap = $('#sign-qr-wrap');
+  const qrBox = $('#sign-qr-box');
+  const qrStatus = $('#sign-qr-status');
+  const qrCopyBtn = $('#sign-qr-copy');
+  const qrRefreshBtn = $('#sign-qr-refresh');
   const uploadWrap = $('#sign-upload-wrap');
   const canvas = $('#sign-canvas');
   const clearBtn = $('#sign-clear');
@@ -1496,10 +1502,16 @@ updateDocButtonLabel();
   let hasDrawn = false;
   let uploadedSigFile = null;
   let uploadedSigUrl = null;
+  let qrSigDataUrl = null;
+  let qrSessionId = null;
+  let qrPeer = null;
+  let qrPollTimer = null;
   let sigPos = { x: 0.60, y: 0.74, width: 0.26 };
 
   function hasValidSignature() {
-    return signSourceMode === 'draw' ? hasDrawn : Boolean(uploadedSigFile);
+    if (signSourceMode === 'draw') return hasDrawn;
+    if (signSourceMode === 'qr') return Boolean(qrSigDataUrl);
+    return Boolean(uploadedSigFile);
   }
 
   function syncSignButton() {
@@ -1522,6 +1534,8 @@ updateDocButtonLabel();
     }
     if (signSourceMode === 'draw' && canvas) {
       overlayImg.src = canvas.toDataURL('image/png');
+    } else if (signSourceMode === 'qr' && qrSigDataUrl) {
+      overlayImg.src = qrSigDataUrl;
     } else if (uploadedSigUrl) {
       overlayImg.src = uploadedSigUrl;
     }
@@ -1578,21 +1592,115 @@ updateDocButtonLabel();
     inkDots.forEach((d) => d.classList.toggle('is-active', d === dot));
   }));
 
-  modeDrawBtn?.addEventListener('click', () => {
-    signSourceMode = 'draw';
-    modeDrawBtn.classList.add('is-active');
-    modeUploadBtn?.classList.remove('is-active');
-    drawWrap?.classList.remove('hidden');
-    uploadWrap?.classList.add('hidden');
+  function loadExternalScript(src) {
+    return new Promise((resolve, reject) => {
+      if (document.querySelector(`script[src="${src}"]`)) { resolve(); return; }
+      const s = document.createElement('script');
+      s.src = src;
+      s.onload = () => resolve();
+      s.onerror = () => reject(new Error(`Gagal memuat ${src}`));
+      document.head.appendChild(s);
+    });
+  }
+
+  function stopQrSession() {
+    if (qrPollTimer) { clearInterval(qrPollTimer); qrPollTimer = null; }
+    if (qrPeer) { try { qrPeer.destroy(); } catch {} qrPeer = null; }
+  }
+
+  function onQrSignatureReceived(dataUrl) {
+    if (!dataUrl || !dataUrl.startsWith('data:image/png;base64,')) return;
+    qrSigDataUrl = dataUrl;
+    if (qrStatus) {
+      qrStatus.textContent = 'Tanda tangan dari HP diterima ✓';
+      qrStatus.classList.add('is-ok');
+    }
     refreshOverlayImage();
-  });
-  modeUploadBtn?.addEventListener('click', () => {
-    signSourceMode = 'upload';
-    modeUploadBtn.classList.add('is-active');
-    modeDrawBtn?.classList.remove('is-active');
-    uploadWrap?.classList.remove('hidden');
-    drawWrap?.classList.add('hidden');
+    showStatus('Tanda tangan dari HP berhasil diterima! Geser posisinya di atas halaman PDF.', 'success', 'TTD Diterima');
+  }
+
+  async function startQrSession() {
+    stopQrSession();
+    qrSigDataUrl = null;
+    qrSessionId = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+    const mobileUrl = `${window.location.origin}/ttd-hp?s=${qrSessionId}`;
+    if (qrStatus) {
+      qrStatus.textContent = 'Menyiapkan QR Code…';
+      qrStatus.classList.remove('is-ok');
+    }
+    try {
+      await loadExternalScript('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js');
+      if (typeof window.qrcode === 'function' && qrBox) {
+        const qr = window.qrcode(0, 'M');
+        qr.addData(mobileUrl);
+        qr.make();
+        qrBox.innerHTML = qr.createSvgTag({ scalable: true, margin: 2 });
+      }
+      if (qrStatus) qrStatus.textContent = 'Menunggu tanda tangan dari HP…';
+    } catch {
+      if (qrStatus) qrStatus.textContent = 'QR gagal dimuat, gunakan tombol Salin link HP.';
+    }
+
+    /* Listen via WebRTC PeerJS (instant P2P) */
+    loadExternalScript('https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js')
+      .then(() => {
+        if (typeof window.Peer !== 'function' || signSourceMode !== 'qr') return;
+        const peer = new window.Peer('zc-sign-' + qrSessionId);
+        qrPeer = peer;
+        peer.on('connection', (conn) => {
+          conn.on('data', (payload) => {
+            if (payload && payload.type === 'signature' && payload.image) {
+              onQrSignatureReceived(payload.image);
+            }
+          });
+        });
+      })
+      .catch(() => {});
+
+    /* Fallback poll to backend relay every 2s */
+    qrPollTimer = window.setInterval(async () => {
+      if (!qrSessionId || signSourceMode !== 'qr') return;
+      try {
+        const res = await fetch('/api/sign-session/' + encodeURIComponent(qrSessionId));
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.ready && data.image && data.image !== qrSigDataUrl) {
+          onQrSignatureReceived(data.image);
+        }
+      } catch {}
+    }, 2000);
+  }
+
+  function setSignSource(mode) {
+    signSourceMode = mode;
+    modeDrawBtn?.classList.toggle('is-active', mode === 'draw');
+    modeQrBtn?.classList.toggle('is-active', mode === 'qr');
+    modeUploadBtn?.classList.toggle('is-active', mode === 'upload');
+    drawWrap?.classList.toggle('hidden', mode !== 'draw');
+    qrWrap?.classList.toggle('hidden', mode !== 'qr');
+    uploadWrap?.classList.toggle('hidden', mode !== 'upload');
+    if (mode === 'qr') {
+      if (!qrSessionId) startQrSession();
+    } else {
+      stopQrSession();
+      qrSessionId = null;
+    }
     refreshOverlayImage();
+  }
+
+  modeDrawBtn?.addEventListener('click', () => setSignSource('draw'));
+  modeQrBtn?.addEventListener('click', () => setSignSource('qr'));
+  modeUploadBtn?.addEventListener('click', () => setSignSource('upload'));
+  qrRefreshBtn?.addEventListener('click', () => startQrSession());
+  qrCopyBtn?.addEventListener('click', async () => {
+    if (!qrSessionId) return;
+    const url = `${window.location.origin}/ttd-hp?s=${qrSessionId}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      showStatus('Link tanda tangan HP berhasil disalin. Buka link ini di HP kamu.', 'success', 'Disalin');
+    } catch {
+      showStatus(url, 'info', 'Link HP');
+    }
   });
 
   signImgInput?.addEventListener('change', () => {
@@ -1699,6 +1807,8 @@ updateDocButtonLabel();
       let sigBlob = null;
       if (signSourceMode === 'draw' && canvas) {
         sigBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+      } else if (signSourceMode === 'qr' && qrSigDataUrl) {
+        sigBlob = await (await fetch(qrSigDataUrl)).blob();
       } else {
         sigBlob = uploadedSigFile;
       }

@@ -80,6 +80,7 @@ def validate_public_url(value: str) -> str:
 
 PREVIEWS: dict[str, dict] = {}
 STREAM_TOKENS: dict[str, dict] = {}
+SIGN_SESSIONS: dict[str, dict] = {}
 
 
 async def fetch_direct_media(url: str, destination: Path, job_id: str | None) -> tuple[str, int]:
@@ -285,6 +286,48 @@ async def ads_txt():
 @app.api_route("/google6d5b3ea6cd99b0eb.html", methods=["GET", "HEAD"], include_in_schema=False)
 async def google_site_verification_file():
     return HTMLResponse("google-site-verification: google6d5b3ea6cd99b0eb.html", headers={"Cache-Control": "no-cache"})
+
+
+@app.api_route("/ttd-hp", methods=["GET", "HEAD"], include_in_schema=False)
+async def mobile_signature_page():
+    html_text = (FRONTEND_DIR / "sign_mobile.html").read_text(encoding="utf-8")
+    return HTMLResponse(html_text, headers={"Cache-Control": "no-cache"})
+
+
+class SignSessionPayload(BaseModel):
+    image: str = Field(..., min_length=32, max_length=2_000_000)
+
+
+def _purge_sign_sessions() -> None:
+    now = time.time()
+    for key, val in list(SIGN_SESSIONS.items()):
+        if val["expires_at"] <= now:
+            SIGN_SESSIONS.pop(key, None)
+
+
+@app.post("/api/sign-session/{session_id}")
+async def push_sign_session(session_id: str, payload: SignSessionPayload):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{6,48}", session_id):
+        raise HTTPException(400, "ID sesi tidak valid.")
+    if not payload.image.startswith("data:image/png;base64,"):
+        raise HTTPException(400, "Format tanda tangan harus PNG base64.")
+    _purge_sign_sessions()
+    if len(SIGN_SESSIONS) >= 200:
+        oldest = min(SIGN_SESSIONS, key=lambda k: SIGN_SESSIONS[k]["expires_at"])
+        SIGN_SESSIONS.pop(oldest, None)
+    SIGN_SESSIONS[session_id] = {"image": payload.image, "expires_at": time.time() + 600}
+    return {"status": "ok"}
+
+
+@app.get("/api/sign-session/{session_id}")
+async def poll_sign_session(session_id: str):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{6,48}", session_id):
+        raise HTTPException(400, "ID sesi tidak valid.")
+    _purge_sign_sessions()
+    item = SIGN_SESSIONS.get(session_id)
+    if not item:
+        return {"ready": False}
+    return {"ready": True, "image": item["image"]}
 
 
 @app.get("/api/health")
