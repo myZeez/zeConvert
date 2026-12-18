@@ -284,7 +284,7 @@ STATIC_TEMPLATE = """<!doctype html>
 <meta name="google-site-verification" content="o4V1oDVHP1ENSbv76zl0R63IEom_5_UqDFhKH93oFA4">
 <meta name="google-adsense-account" content="ca-pub-6898176272342462">
 {ad_script}
-<link rel="stylesheet" href="/static/style.css?v=36"></head>
+<link rel="stylesheet" href="/static/style.css?v=37"></head>
 <body><div class="cv-root"><div class="cv-surface-wrap"><div class="cv-grid" aria-hidden="true"></div><div class="page"><header class="topbar"><a class="brand" href="/">{logo}<span>ze<b>Convert</b></span></a>{top_nav}</header>
 <main class="card prose">{body}</main><footer>{nav}<div class="footer-studio"><span>Dibuat oleh</span><img class="footer-studio-logo" src="/static/logo-zeproduction.png" alt="zeProduction — Excellence in Creative Production"></div><p>Gunakan hanya untuk berkas dan konten yang kamu miliki atau berhak kamu proses.</p></footer></div></div></div></body></html>"""
 

@@ -1998,7 +1998,7 @@ footer p { margin: 0; font-size: 13px; color: var(--cv-muted); }
 }
 
 @media (max-width: 768px) {
-  .page { padding: 0 16px 56px; }
+  .page { padding: 0 14px 56px; max-width: 100%; }
   .topbar { height: auto; padding: 14px 0; }
   .pv-line-mid {
     height: 1.35em;
@@ -2006,7 +2006,31 @@ footer p { margin: 0; font-size: 13px; color: var(--cv-muted); }
   }
   .pv-arrow-btn { display: none; }
   .pv-toggle-hint { display: none; }
-  .workspace-box { padding: 16px; border-radius: var(--r-lg); }
+  .workspace-box { padding: 14px; border-radius: var(--r-lg); max-width: 100%; overflow: hidden; }
+  .workspace-head { flex-direction: column; align-items: stretch; gap: 8px; }
+  .workspace-hint { align-self: flex-start; }
+  .submode-pills {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    max-width: 100%;
+    border-radius: 14px;
+    padding: 4px;
+    gap: 4px;
+  }
+  .submode-btn {
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    min-height: 38px;
+    padding: 8px 8px;
+    border-radius: 10px;
+    justify-content: center;
+    text-align: center;
+    font-size: 13px;
+    line-height: 1.25;
+    white-space: normal;
+  }
   .control-bar { flex-direction: column; align-items: stretch; }
   .control-fields { min-width: 0; }
   .control-actions { width: 100%; }
@@ -2016,14 +2040,70 @@ footer p { margin: 0; font-size: 13px; color: var(--cv-muted); }
   .preview-player { width: 100%; }
 }
 
-@media (max-width: 560px) {
-  .feature-selector { grid-template-columns: 1fr; gap: 10px; }
+@media (max-width: 600px) {
+  .page { padding: 0 12px 48px; }
+  .hero-fold { min-height: auto; padding: 16px 0 24px; gap: 20px; }
+  .pv-headline { font-size: clamp(1.45rem, 6.4vw, 2.15rem); }
+  .pv-hero-actions { width: 100%; }
+  .pv-hero-actions .button { width: 100%; }
+  .pv-floats { gap: 12px; }
+  .pv-stats-card { width: 100%; justify-content: center; }
+  .pv-stack { width: min(244px, calc(100vw - 44px)); }
+  .feature-selector { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .feature-card { padding: 12px; gap: 10px; }
+  .feature-icon { width: 32px; height: 32px; border-radius: 9px; }
+  .feature-title { font-size: 13.5px; }
+  .feature-meta { font-size: 11.5px; }
+
+  .sign-builder, .sign-preview-wrap { padding: 12px; }
+  .sign-builder-head { flex-direction: column; align-items: stretch; gap: 8px; }
+  .sign-source-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+    border-radius: 12px;
+  }
+  .sign-tab {
+    padding: 7px 6px;
+    font-size: 11.5px;
+    text-align: center;
+    line-height: 1.25;
+  }
+  .sign-qr-wrap { flex-direction: column; align-items: center; text-align: center; padding: 12px; }
+  .sign-qr-info { min-width: 0; width: 100%; }
+  .sign-qr-actions { justify-content: center; }
+  .sign-preview-bar { flex-direction: column; align-items: stretch; gap: 10px; }
+  .sign-page-nav { justify-content: space-between; width: 100%; }
+  .sign-size-wrap { width: 100%; justify-content: space-between; }
+  .sign-size-wrap input { flex: 1; max-width: 180px; }
+
+  .merge-item { flex-wrap: wrap; gap: 8px; padding: 10px 12px; }
+  .merge-info { width: 100%; }
+  .merge-actions { width: 100%; justify-content: flex-end; }
+  .compress-result { flex-direction: column; align-items: stretch; }
+  .compress-result .button { width: 100%; }
+  .compress-stats { gap: 10px; }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 420px) {
+  .page { padding: 0 10px 44px; }
+  .topbar { gap: 8px; }
+  .brand { font-size: 18px; }
+  .brand-logo { height: 24px; }
+  .top-nav a { padding: 6px 10px; font-size: 13px; }
+  .pv-eyebrow { font-size: 10px; letter-spacing: 0.14em; padding: 4px 10px 4px 5px; }
+  .pv-headline { font-size: clamp(1.3rem, 6.2vw, 1.75rem); }
+  .feature-selector { grid-template-columns: 1fr; gap: 8px; }
+  .submode-btn { font-size: 12px; padding: 7px 6px; gap: 5px; }
+  .submode-btn .icon { width: 14px; height: 14px; }
+  .sign-source-tabs { grid-template-columns: 1fr; border-radius: 12px; gap: 3px; }
+  .sign-tab { width: 100%; padding: 8px 10px; font-size: 12.5px; }
+  .drop-zone { padding: 18px 12px; min-height: 144px; }
+  .button { padding: 0 14px; font-size: 13.5px; }
   .input-wrap { flex-wrap: wrap; padding: 8px; }
   .input-wrap input { width: 100%; }
   .input-wrap button { width: 100%; }
+  .footer-studio { flex-direction: column; gap: 6px; padding: 10px 14px; border-radius: 16px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
