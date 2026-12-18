@@ -1339,6 +1339,7 @@ updateDocButtonLabel();
   const subBtns = Array.from(document.querySelectorAll('[data-doc-sub]'));
   const panes = {
     convert: $('#doc-convert-pane'),
+    compress: $('#doc-compress-pane'),
     merge: $('#doc-merge-pane'),
     sign: $('#doc-sign-pane'),
   };
@@ -1358,6 +1359,86 @@ updateDocButtonLabel();
   subBtns.forEach((btn) => btn.addEventListener('click', () => setDocSub(btn.dataset.docSub)));
   const defaultSub = converterHub?.dataset.defaultDocSub;
   if (defaultSub && panes[defaultSub]) setDocSub(defaultSub);
+
+  /* --- 0. Compress Any Document / Image --- */
+  const cmpDrop = $('#compress-drop-zone');
+  const cmpInput = $('#compress-file');
+  const cmpLabel = $('#compress-file-label');
+  const cmpLevel = $('#compress-level');
+  const cmpBtn = $('#process-compress');
+  const cmpResult = $('#compress-result');
+  const cmpBefore = $('#compress-before');
+  const cmpAfter = $('#compress-after');
+  const cmpSaved = $('#compress-saved');
+  const cmpDownload = $('#compress-download');
+  let cmpFile = null;
+  let cmpBlobUrl = null;
+
+  function fmtSize(bytes) {
+    const n = Number(bytes) || 0;
+    if (n >= 1024 * 1024) return `${(n / 1024 / 1024).toFixed(2)} MB`;
+    if (n >= 1024) return `${(n / 1024).toFixed(1)} KB`;
+    return `${n} B`;
+  }
+
+  function pickCompressFile(file) {
+    if (!file) return;
+    cmpFile = file;
+    cmpDrop?.classList.add('has-file');
+    if (cmpLabel) cmpLabel.textContent = `${file.name} (${fmtSize(file.size)})`;
+    if (cmpBtn) cmpBtn.disabled = false;
+    cmpResult?.classList.add('hidden');
+  }
+
+  cmpInput?.addEventListener('change', () => pickCompressFile(cmpInput.files?.[0]));
+  ['dragenter', 'dragover'].forEach((ev) => cmpDrop?.addEventListener(ev, (e) => { e.preventDefault(); cmpDrop.classList.add('drag'); }));
+  ['dragleave', 'drop'].forEach((ev) => cmpDrop?.addEventListener(ev, (e) => {
+    e.preventDefault();
+    cmpDrop.classList.remove('drag');
+    if (ev === 'drop') pickCompressFile(e.dataTransfer?.files?.[0]);
+  }));
+
+  cmpBtn?.addEventListener('click', async () => {
+    if (!cmpFile) return;
+    cmpBtn.disabled = true;
+    setButtonLabel(cmpBtn, 'Mengompres…');
+    cmpResult?.classList.add('hidden');
+    showStatus(`Sedang mengompres ${cmpFile.name}…`, 'info', 'Memproses');
+    try {
+      const form = new FormData();
+      form.append('file', cmpFile);
+      form.append('level', cmpLevel?.value || 'balanced');
+      const response = await fetch('/api/compress', { method: 'POST', body: form });
+      if (!response.ok) {
+        let msg = 'Gagal mengompres file.';
+        try { const err = await response.json(); msg = errorText(err.detail, msg); } catch {}
+        throw new Error(msg);
+      }
+      const blob = await response.blob();
+      const origSize = Number(response.headers.get('X-Original-Size') || cmpFile.size);
+      const outSize = Number(response.headers.get('X-Output-Size') || blob.size);
+      const savedPct = Number(response.headers.get('X-Saved-Percent') || 0);
+      const outName = decodeURIComponent(response.headers.get('X-Output-Name') || `kompres-${cmpFile.name}`);
+
+      if (cmpBlobUrl) URL.revokeObjectURL(cmpBlobUrl);
+      cmpBlobUrl = URL.createObjectURL(blob);
+      if (cmpBefore) cmpBefore.textContent = fmtSize(origSize);
+      if (cmpAfter) cmpAfter.textContent = fmtSize(outSize);
+      if (cmpSaved) cmpSaved.textContent = savedPct > 0 ? `Hemat ${savedPct}%` : 'Sudah optimal';
+      if (cmpDownload) {
+        cmpDownload.href = cmpBlobUrl;
+        cmpDownload.download = outName;
+      }
+      cmpResult?.classList.remove('hidden');
+      triggerBrowserDownload(cmpBlobUrl, outName);
+      showStatus(`Kompresi selesai: ${fmtSize(origSize)} → ${fmtSize(outSize)} (${savedPct > 0 ? `hemat ${savedPct}%` : 'sudah optimal'}).`, 'success', 'Selesai');
+    } catch (error) {
+      showStatus(error.message || 'Gagal mengompres file.', 'error', 'Gagal');
+    } finally {
+      cmpBtn.disabled = !cmpFile;
+      setButtonLabel(cmpBtn, 'Kompres Sekarang');
+    }
+  });
 
   /* --- 1. Merge PDF --- */
   const mergeDrop = $('#merge-drop-zone');

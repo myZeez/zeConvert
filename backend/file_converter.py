@@ -642,3 +642,171 @@ def sign_pdf_sync(
         doc.save(str(output_path), deflate=True, garbage=3)
     finally:
         doc.close()
+
+
+COMPRESS_LEVELS = {
+    "light": {"jpg_q": 82, "webp_q": 82, "png_colors": 256, "max_dim": 2400, "pdf_max_dim": 1800, "pdf_q": 80},
+    "balanced": {"jpg_q": 68, "webp_q": 68, "png_colors": 192, "max_dim": 1920, "pdf_max_dim": 1400, "pdf_q": 65},
+    "strong": {"jpg_q": 50, "webp_q": 50, "png_colors": 128, "max_dim": 1400, "pdf_max_dim": 1000, "pdf_q": 48},
+}
+
+
+def _compress_image_bytes(raw: bytes, ext: str, cfg: dict) -> tuple[bytes, str]:
+    from PIL import Image, ImageOps
+
+    ext = ext.lower()
+    if ext == ".svg":
+        text = raw.decode("utf-8", errors="ignore")
+        text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
+        text = re.sub(r">\s+<", "><", text)
+        text = re.sub(r"\s{2,}", " ", text).strip()
+        out = text.encode("utf-8")
+        return (out if len(out) < len(raw) else raw), "svg"
+
+    img = Image.open(io.BytesIO(raw))
+    img = ImageOps.exif_transpose(img)
+    max_dim = cfg["max_dim"]
+    if max(img.size) > max_dim:
+        img.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
+
+    buf = io.BytesIO()
+    if ext in {".jpg", ".jpeg"}:
+        if img.mode not in {"RGB", "L"}:
+            img = img.convert("RGB")
+        img.save(buf, format="JPEG", quality=cfg["jpg_q"], optimize=True, progressive=True)
+        return buf.getvalue(), "jpg"
+
+    if ext == ".webp":
+        img.save(buf, format="WEBP", quality=cfg["webp_q"], method=6)
+        return buf.getvalue(), "webp"
+
+    if ext == ".png":
+        has_alpha = img.mode in {"RGBA", "LA"} or (img.mode == "P" and "transparency" in img.info)
+        if has_alpha:
+            quant = img.convert("RGBA").quantize(colors=cfg["png_colors"], method=Image.Quantize.FASTOCTREE)
+        else:
+            quant = img.convert("RGB").quantize(colors=cfg["png_colors"], method=Image.Quantize.MEDIANCUT)
+        quant.save(buf, format="PNG", optimize=True, compress_level=9)
+        return buf.getvalue(), "png"
+
+    # BMP / TIFF / GIF -> compress as optimized JPG (opaque) or PNG (transparent)
+    if img.mode in {"RGBA", "LA"}:
+        quant = img.convert("RGBA").quantize(colors=cfg["png_colors"], method=Image.Quantize.FASTOCTREE)
+        quant.save(buf, format="PNG", optimize=True, compress_level=9)
+        return buf.getvalue(), "png"
+    img.convert("RGB").save(buf, format="JPEG", quality=cfg["jpg_q"], optimize=True, progressive=True)
+    return buf.getvalue(), "jpg"
+
+
+def _compress_pdf_sync(input_path: Path, output_path: Path, cfg: dict) -> None:
+    import fitz
+    from PIL import Image
+
+    try:
+        doc = fitz.open(str(input_path))
+    except Exception as exc:
+        raise RuntimeError("File PDF tidak dapat dibaca atau rusak.") from exc
+
+    try:
+        if doc.is_encrypted:
+            raise RuntimeError("File PDF terkunci kata sandi.")
+        if len(doc) == 0:
+            raise RuntimeError("File PDF kosong.")
+
+        seen_xrefs: set[int] = set()
+        for page in doc:
+            for img_info in page.get_images(full=True):
+                xref = img_info[0]
+                if xref in seen_xrefs:
+                    continue
+                seen_xrefs.add(xref)
+                try:
+                    base_img = doc.extract_image(xref)
+                    img_bytes = base_img.get("image")
+                    if not img_bytes or len(img_bytes) < 12_000:
+                        continue
+                    # Skip images with soft masks (transparency) to avoid artifacts
+                    if img_info[1] != 0:
+                        continue
+                    pil_img = Image.open(io.BytesIO(img_bytes))
+                    if pil_img.mode in {"RGBA", "LA"}:
+                        continue
+                    if pil_img.mode not in {"RGB", "L"}:
+                        pil_img = pil_img.convert("RGB")
+                    max_dim = cfg["pdf_max_dim"]
+                    if max(pil_img.size) > max_dim:
+                        pil_img.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
+                    out_buf = io.BytesIO()
+                    pil_img.save(out_buf, format="JPEG", quality=cfg["pdf_q"], optimize=True)
+                    new_bytes = out_buf.getvalue()
+                    if len(new_bytes) < len(img_bytes) * 0.92:
+                        page.replace_image(xref, stream=new_bytes)
+                except Exception:
+                    continue
+
+        doc.set_metadata({})
+        doc.save(str(output_path), garbage=4, deflate=True, clean=True)
+    finally:
+        doc.close()
+
+
+def _compress_ooxml_sync(input_path: Path, output_path: Path, cfg: dict) -> None:
+    """Recompress embedded images inside .docx, .pptx, or .xlsx and repack with max deflate."""
+    try:
+        with zipfile.ZipFile(input_path, "r") as zin:
+            with zipfile.ZipFile(output_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zout:
+                for info in zin.infolist():
+                    data = zin.read(info.filename)
+                    lower = info.filename.lower()
+                    ext = Path(lower).suffix
+                    if "/media/" in lower and ext in {".jpg", ".jpeg", ".png", ".webp"} and len(data) >= 12_000:
+                        try:
+                            recompressed, _ = _compress_image_bytes(data, ext, cfg)
+                            if len(recompressed) < len(data):
+                                data = recompressed
+                        except Exception:
+                            pass
+                    zout.writestr(info, data)
+    except zipfile.BadZipFile as exc:
+        raise RuntimeError("File dokumen Office rusak atau tidak valid.") from exc
+
+
+def compress_file_sync(input_path: Path, original_name: str, output_base: Path, level: str = "balanced") -> tuple[Path, str]:
+    """Compress PDF, images, Office docs (.docx/.pptx/.xlsx), SVG, or archive any other document into ZIP."""
+    cfg = COMPRESS_LEVELS.get(level, COMPRESS_LEVELS["balanced"])
+    ext = Path(original_name or input_path.name).suffix.lower()
+    orig_size = input_path.stat().st_size
+
+    if ext == ".pdf":
+        out = output_base.with_suffix(".pdf")
+        _compress_pdf_sync(input_path, out, cfg)
+        if out.stat().st_size >= orig_size:
+            shutil.copy2(input_path, out)
+        return out, "pdf"
+
+    if ext in {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tiff", ".tif", ".svg"}:
+        raw = input_path.read_bytes()
+        try:
+            comp_bytes, out_ext = _compress_image_bytes(raw, ext, cfg)
+        except Exception as exc:
+            raise RuntimeError("File gambar tidak dapat dibaca atau rusak.") from exc
+        out = output_base.with_suffix(f".{out_ext}")
+        if out_ext == ext.lstrip(".") and len(comp_bytes) >= len(raw):
+            out.write_bytes(raw)
+        else:
+            out.write_bytes(comp_bytes)
+        return out, out_ext
+
+    if ext in {".docx", ".pptx", ".xlsx"}:
+        out = output_base.with_suffix(ext)
+        _compress_ooxml_sync(input_path, out, cfg)
+        if out.stat().st_size >= orig_size:
+            shutil.copy2(input_path, out)
+        return out, ext.lstrip(".")
+
+    # Any other document (TXT, CSV, JSON, HTML, MD, XML, RTF, ODT, etc.) -> maximum-compression ZIP
+    out = output_base.with_suffix(".zip")
+    arc_name = Path(original_name or "dokumen").name
+    with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zout:
+        zout.write(input_path, arcname=arc_name)
+    return out, "zip"

@@ -11,8 +11,8 @@
   <meta name="google-site-verification" content="o4V1oDVHP1ENSbv76zl0R63IEom_5_UqDFhKH93oFA4">
   <meta name="google-adsense-account" content="ca-pub-6898176272342462">
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6898176272342462" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="/static/style.css?v=35">
-  <script src="/static/loader.js?v=6" defer></script><script src="/static/app.js?v=27" defer></script>
+  <link rel="stylesheet" href="/static/style.css?v=36">
+  <script src="/static/loader.js?v=6" defer></script><script src="/static/app.js?v=28" defer></script>
 </head>
 <body>
 <div class="cv-root is-mono" id="cv-root">
@@ -186,7 +186,7 @@
               </span>
               <span class="feature-text">
                 <span class="feature-title">Dokumen</span>
-                <span class="feature-meta">PDF, Word, Gabung, TTD</span>
+                <span class="feature-meta">PDF, Word, Kompres, TTD</span>
               </span>
               <span class="feature-check" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
@@ -390,6 +390,10 @@
                       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                       <span>Konversi</span>
                     </button>
+                    <button type="button" class="submode-btn" id="doc-sub-compress" data-doc-sub="compress" aria-pressed="false">
+                      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="m14 10 7-7"/><path d="m3 21 7-7"/></svg>
+                      <span>Kompres File</span>
+                    </button>
                     <button type="button" class="submode-btn" id="doc-sub-merge" data-doc-sub="merge" aria-pressed="false">
                       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="10" rx="1.5"/><rect x="13" y="11" width="8" height="10" rx="1.5"/><path d="M11 8h4a2 2 0 0 1 2 2v1"/></svg>
                       <span>Gabungkan PDF</span>
@@ -441,6 +445,56 @@
                         <span class="btn-text">Ubah ke DOCX</span>
                       </button>
                     </div>
+                  </div>
+                </div>
+
+                <!-- Sub-pane 3A2: Kompres File & Dokumen -->
+                <div id="doc-compress-pane" class="doc-pane hidden">
+                  <label id="compress-drop-zone" class="drop-zone" for="compress-file">
+                    <span class="drop-icon-box" aria-hidden="true">
+                      <svg class="icon" viewBox="0 0 24 24"><path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="m14 10 7-7"/><path d="m3 21 7-7"/></svg>
+                    </span>
+                    <strong id="compress-file-label">Pilih file untuk diperkecil ukurannya</strong>
+                    <span class="muted">Mendukung PDF, Word (.docx), PowerPoint (.pptx), Excel (.xlsx), Foto (JPG, PNG, WebP, SVG), serta dokumen lainnya (maks 50 MB)</span>
+                    <span class="drop-pick-cta">Pilih file</span>
+                    <input id="compress-file" type="file" accept=".pdf,.docx,.pptx,.xlsx,.jpg,.jpeg,.png,.webp,.bmp,.tif,.tiff,.svg,.txt,.csv,.json,.xml,.html,.md,.rtf">
+                  </label>
+
+                  <div class="control-bar">
+                    <div class="control-fields">
+                      <div class="field-group">
+                        <label for="compress-level">Tingkat kompresi</label>
+                        <select id="compress-level">
+                          <option value="light">Ringan — kualitas paling tajam</option>
+                          <option value="balanced" selected>Seimbang — kecil &amp; tetap jernih (Disarankan)</option>
+                          <option value="strong">Maksimal — ukuran paling kecil</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="control-actions">
+                      <button id="process-compress" class="button primary" type="button" disabled>
+                        <span class="btn-text">Kompres Sekarang</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div id="compress-result" class="compress-result hidden" role="status" aria-live="polite">
+                    <div class="compress-stats">
+                      <div>
+                        <span class="compress-stat-label">Ukuran awal</span>
+                        <strong id="compress-before">—</strong>
+                      </div>
+                      <span class="compress-arrow" aria-hidden="true">→</span>
+                      <div>
+                        <span class="compress-stat-label">Setelah kompres</span>
+                        <strong id="compress-after">—</strong>
+                      </div>
+                      <span id="compress-saved" class="compress-badge">Hemat 0%</span>
+                    </div>
+                    <a id="compress-download" class="button primary small-btn" href="#" download>
+                      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                      <span class="btn-text">Download</span>
+                    </a>
                   </div>
                 </div>
 
@@ -735,6 +789,13 @@
           <span class="tool-tag">AI Browser</span>
           <h3>Hapus Background Foto</h3>
           <p>Hapus latar belakang foto jadi PNG transparan atau warna pas foto langsung di browser.</p>
+        </article>
+      </a>
+      <a class="tool-card-link" href="/kompres-dokumen">
+        <article class="tool-card">
+          <span class="tool-tag">Kompres</span>
+          <h3>Kompres Dokumen &amp; Foto</h3>
+          <p>Perkecil ukuran PDF, Word, PowerPoint, Excel, JPG, PNG, dan WebP tanpa ribet.</p>
         </article>
       </a>
       <a class="tool-card-link" href="/gabungkan-pdf">

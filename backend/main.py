@@ -1077,6 +1077,89 @@ async def sign_pdf_endpoint(
     return StreamingResponse(iter_signed(), media_type="application/pdf", headers=headers)
 
 
+@app.post("/api/compress")
+async def compress_file_endpoint(
+    file: UploadFile = File(...),
+    level: str = Form("balanced"),
+):
+    """Compress PDF, images, Office docs (.docx/.pptx/.xlsx), SVG, or pack other documents into ZIP."""
+    from .file_converter import MIME_TYPES, clean_stem, compress_file_sync
+
+    safe_level = level if level in {"light", "balanced", "strong"} else "balanced"
+    orig_name = file.filename or "dokumen"
+    ext = Path(orig_name).suffix.lower()
+    req_id = uuid.uuid4().hex
+    input_path = UPLOAD_DIR / f"{req_id}_cmp{ext or '.bin'}"
+    output_base = OUTPUT_DIR / f"{req_id}_cmp_out"
+    max_bytes = 50 * 1024 * 1024
+    total = 0
+
+    try:
+        with input_path.open("wb") as out:
+            while chunk := await file.read(256 * 1024):
+                total += len(chunk)
+                if total > max_bytes:
+                    raise HTTPException(413, "Ukuran berkas maksimal 50 MB untuk kompresi instan.")
+                out.write(chunk)
+    finally:
+        await file.close()
+
+    if total == 0:
+        input_path.unlink(missing_ok=True)
+        raise HTTPException(400, "File kosong.")
+
+    final_path: Path | None = None
+    try:
+        final_path, actual_ext = await asyncio.to_thread(compress_file_sync, input_path, orig_name, output_base, safe_level)
+    except RuntimeError as error:
+        if final_path:
+            final_path.unlink(missing_ok=True)
+        raise HTTPException(422, str(error))
+    except Exception:
+        if final_path:
+            final_path.unlink(missing_ok=True)
+        raise HTTPException(500, "Gagal mengompres file.")
+    finally:
+        input_path.unlink(missing_ok=True)
+
+    if not final_path or not final_path.is_file() or final_path.stat().st_size == 0:
+        if final_path:
+            final_path.unlink(missing_ok=True)
+        raise HTTPException(500, "Gagal menghasilkan file terkompresi.")
+
+    output_size = final_path.stat().st_size
+    saved_pct = max(0, round((1.0 - (output_size / total)) * 100)) if total > 0 else 0
+    output_name = f"{clean_stem(orig_name)}-kompres.{actual_ext}"
+    media_type = MIME_TYPES.get(
+        actual_ext,
+        {
+            "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        }.get(actual_ext, "application/octet-stream"),
+    )
+    headers = {
+        "Content-Disposition": _content_disposition(output_name),
+        "Content-Length": str(output_size),
+        "X-Output-Name": quote(output_name),
+        "X-Original-Size": str(total),
+        "X-Output-Size": str(output_size),
+        "X-Saved-Percent": str(saved_pct),
+        "X-Output-Kind": actual_ext,
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+    }
+
+    async def iter_compressed():
+        try:
+            with final_path.open("rb") as src:
+                while chunk := src.read(256 * 1024):
+                    yield chunk
+        finally:
+            final_path.unlink(missing_ok=True)
+
+    return StreamingResponse(iter_compressed(), media_type=media_type, headers=headers)
+
+
 @app.post("/api/jobs/download", status_code=202)
 @app.post("/api/jobs/convert", status_code=202)
 @app.post("/api/jobs/url", status_code=202, include_in_schema=False)

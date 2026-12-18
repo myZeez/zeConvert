@@ -840,3 +840,56 @@ def test_pdf_merge_preview_and_digital_signature(client, tmp_path):
     poll_ready = client.get("/api/sign-session/abc12345")
     assert poll_ready.status_code == 200
     assert poll_ready.json() == {"ready": True, "image": sample_b64}
+
+
+def test_universal_file_compressor(client, tmp_path):
+    import fitz
+    import docx
+    from PIL import Image
+
+    # 1. Compress PNG image
+    png_path = tmp_path / "photo.png"
+    img = Image.new("RGB", (800, 600), (45, 120, 210))
+    img.save(png_path, format="PNG")
+    with png_path.open("rb") as fh:
+        r_png = client.post("/api/compress", files={"file": ("photo.png", fh, "image/png")}, data={"level": "strong"})
+    assert r_png.status_code == 200, r_png.text
+    assert r_png.headers.get("x-output-kind") == "png"
+    assert int(r_png.headers["x-output-size"]) <= int(r_png.headers["x-original-size"])
+
+    # 2. Compress PDF
+    pdf_path = tmp_path / "sample.pdf"
+    doc = fitz.open()
+    page = doc.new_page()
+    page.insert_text((72, 72), "Dokumen PDF untuk diuji kompresinya.")
+    doc.save(str(pdf_path))
+    doc.close()
+    with pdf_path.open("rb") as fh:
+        r_pdf = client.post("/api/compress", files={"file": ("sample.pdf", fh, "application/pdf")}, data={"level": "balanced"})
+    assert r_pdf.status_code == 200, r_pdf.text
+    assert r_pdf.content.startswith(b"%PDF-")
+
+    # 3. Compress DOCX
+    docx_path = tmp_path / "laporan.docx"
+    d = docx.Document()
+    d.add_paragraph("Laporan kompresi Office " * 50)
+    d.save(str(docx_path))
+    with docx_path.open("rb") as fh:
+        r_docx = client.post("/api/compress", files={"file": ("laporan.docx", fh, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")}, data={"level": "balanced"})
+    assert r_docx.status_code == 200, r_docx.text
+    assert r_docx.headers.get("x-output-kind") == "docx"
+    assert r_docx.content[:2] == b"PK"
+
+    # 4. Compress TXT -> ZIP
+    txt_path = tmp_path / "catatan.txt"
+    txt_path.write_text("Baris teks berulang untuk kompresi maksimal.\n" * 400, encoding="utf-8")
+    with txt_path.open("rb") as fh:
+        r_txt = client.post("/api/compress", files={"file": ("catatan.txt", fh, "text/plain")}, data={"level": "strong"})
+    assert r_txt.status_code == 200, r_txt.text
+    assert r_txt.headers.get("x-output-kind") == "zip"
+    assert int(r_txt.headers["x-saved-percent"]) >= 80
+
+    # 5. SEO page /kompres-dokumen
+    page_res = client.get("/kompres-dokumen")
+    assert page_res.status_code == 200
+    assert 'data-default-doc-sub="compress"' in page_res.text

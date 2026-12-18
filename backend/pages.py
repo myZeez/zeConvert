@@ -45,6 +45,18 @@ HOME_PAGES = {
 <h2>Mengapa Foto Tetap 100% Privat?</h2>
 <p>Seluruh proses pemisahan latar belakang berjalan langsung di browser perangkatmu menggunakan WebAssembly/WebGPU. Foto tidak pernah dikirim ke server pihak ketiga sehingga aman untuk pas foto, dokumen identitas, maupun foto produk toko online.</p>""",
     },
+    "kompres-dokumen": {
+        "title": "Kompres PDF, Word, Foto & Semua Dokumen Online Gratis — zeConvert",
+        "description": "Perkecil ukuran file PDF, Word (.docx), PowerPoint (.pptx), Excel (.xlsx), foto JPG/PNG/WebP, dan dokumen lainnya secara gratis, cepat, tanpa watermark.",
+        "h1": "Kompres dokumen & foto",
+        "sub": "Perkecil ukuran PDF, dokumen Office, dan foto langsung dari browser agar mudah dikirim lewat email atau WhatsApp.",
+        "default_tab": "document",
+        "default_doc_sub": "compress",
+        "default_img_out": "png",
+        "default_doc_out": "docx",
+        "extra": """<h2>Format yang Bisa Dikompres di zeConvert</h2>
+<ul><li><strong>PDF (.pdf):</strong> Mengoptimalkan gambar dan struktur internal PDF agar jauh lebih ringan untuk dikirim atau diunggah ke portal lamaran/kampus.</li><li><strong>Foto &amp; Gambar (JPG, PNG, WebP, SVG, BMP, TIFF):</strong> Menghapus metadata tidak penting dan mengecilkan ukuran file dengan ketajaman tetap terjaga.</li><li><strong>Dokumen Office (.docx, .pptx, .xlsx):</strong> Mengompres gambar di dalam file Word, PowerPoint, dan Excel sambil tetap mempertahankan format aslinya.</li><li><strong>Dokumen lainnya (.txt, .csv, .json, .html, dll.):</strong> Dikemas dengan kompresi maksimal ke dalam arsip <code>.zip</code>.</li></ul>""",
+    },
     "gabungkan-pdf": {
         "title": "Gabungkan PDF Online Gratis (Merge PDF) — zeConvert",
         "description": "Gabungkan beberapa file PDF menjadi satu dokumen secara online, gratis, cepat, tanpa watermark, dan bisa atur urutan halaman.",
@@ -242,6 +254,7 @@ FOOTER_NAV = (
     '<nav class="foot-nav" aria-label="Tautan situs">'
     '<a href="/">Beranda</a>'
     '<a href="/hapus-background">Hapus Background</a>'
+    '<a href="/kompres-dokumen">Kompres Dokumen</a>'
     '<a href="/gabungkan-pdf">Gabungkan PDF</a>'
     '<a href="/tanda-tangan-pdf">Tanda Tangan PDF</a>'
     '<a href="/pdf-ke-word">PDF ke Word</a>'
@@ -271,7 +284,7 @@ STATIC_TEMPLATE = """<!doctype html>
 <meta name="google-site-verification" content="o4V1oDVHP1ENSbv76zl0R63IEom_5_UqDFhKH93oFA4">
 <meta name="google-adsense-account" content="ca-pub-6898176272342462">
 {ad_script}
-<link rel="stylesheet" href="/static/style.css?v=35"></head>
+<link rel="stylesheet" href="/static/style.css?v=36"></head>
 <body><div class="cv-root"><div class="cv-surface-wrap"><div class="cv-grid" aria-hidden="true"></div><div class="page"><header class="topbar"><a class="brand" href="/">{logo}<span>ze<b>Convert</b></span></a>{top_nav}</header>
 <main class="card prose">{body}</main><footer>{nav}<div class="footer-studio"><span>Dibuat oleh</span><img class="footer-studio-logo" src="/static/logo-zeproduction.png" alt="zeProduction — Excellence in Creative Production"></div><p>Gunakan hanya untuk berkas dan konten yang kamu miliki atau berhak kamu proses.</p></footer></div></div></div></body></html>"""
 
