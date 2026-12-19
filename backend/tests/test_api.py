@@ -931,3 +931,100 @@ def test_multi_images_to_pdf(client, tmp_path):
     page_res = client.get("/gambar-ke-pdf")
     assert page_res.status_code == 200
     assert 'data-default-doc-sub="img2pdf"' in page_res.text
+
+
+def test_full_pdf_image_and_media_toolkit(client, tmp_path):
+    import fitz
+    from PIL import Image
+
+    # Build a 3-page PDF
+    pdf3 = tmp_path / "tiga.pdf"
+    doc = fitz.open()
+    for i in range(1, 4):
+        p = doc.new_page()
+        p.insert_text((72, 72), f"Halaman {i}")
+    doc.save(str(pdf3))
+    doc.close()
+
+    # 1. Split/Extract pages 1, 3 + rotate 90
+    with pdf3.open("rb") as fh:
+        r_ext = client.post("/api/pdf/organize", files={"file": ("tiga.pdf", fh, "application/pdf")}, data={"mode": "extract", "pages": "1, 3", "rotate": "90"})
+    assert r_ext.status_code == 200, r_ext.text
+    d_ext = fitz.open(stream=r_ext.content, filetype="pdf")
+    try:
+        assert len(d_ext) == 2
+        assert d_ext[0].rotation == 90
+    finally:
+        d_ext.close()
+
+    # 2. Delete page 2
+    with pdf3.open("rb") as fh:
+        r_del = client.post("/api/pdf/organize", files={"file": ("tiga.pdf", fh, "application/pdf")}, data={"mode": "delete", "pages": "2", "rotate": "0"})
+    assert r_del.status_code == 200, r_del.text
+    assert r_del.headers.get("x-total-pages") == "2"
+
+    # 3. Lock PDF with password, then Unlock it
+    with pdf3.open("rb") as fh:
+        r_lock = client.post("/api/pdf/protect", files={"file": ("tiga.pdf", fh, "application/pdf")}, data={"action": "lock", "password": "rahasia123"})
+    assert r_lock.status_code == 200, r_lock.text
+    locked_pdf = tmp_path / "locked.pdf"
+    locked_pdf.write_bytes(r_lock.content)
+    d_lock = fitz.open(str(locked_pdf))
+    try:
+        assert d_lock.is_encrypted
+    finally:
+        d_lock.close()
+
+    with locked_pdf.open("rb") as fh:
+        r_unlock = client.post("/api/pdf/protect", files={"file": ("locked.pdf", fh, "application/pdf")}, data={"action": "unlock", "password": "rahasia123"})
+    assert r_unlock.status_code == 200, r_unlock.text
+    d_un = fitz.open(stream=r_unlock.content, filetype="pdf")
+    try:
+        assert not d_un.is_encrypted
+        assert len(d_un) == 3
+    finally:
+        d_un.close()
+
+    # 4. Watermark + Page numbers
+    with pdf3.open("rb") as fh:
+        r_wm = client.post("/api/pdf/watermark", files={"file": ("tiga.pdf", fh, "application/pdf")}, data={"text": "RAHASIA", "page_numbers": "true"})
+    assert r_wm.status_code == 200, r_wm.text
+    d_wm = fitz.open(stream=r_wm.content, filetype="pdf")
+    try:
+        assert "RAHASIA" in d_wm[0].get_text()
+        assert "1 / 3" in d_wm[0].get_text()
+    finally:
+        d_wm.close()
+
+    # 5. Resize Pas Foto 3x4 (354x472) + Target KB compression
+    foto = tmp_path / "selfie.jpg"
+    Image.new("RGB", (1200, 1200), (140, 90, 200)).save(foto, format="JPEG", quality=95)
+    with foto.open("rb") as fh:
+        r_rsz = client.post("/api/image/resize", files={"file": ("selfie.jpg", fh, "image/jpeg")}, data={"preset": "3x4", "output": "jpg"})
+    assert r_rsz.status_code == 200, r_rsz.text
+    import io
+    out_im = Image.open(io.BytesIO(r_rsz.content))
+    assert out_im.size == (354, 472)
+
+    with foto.open("rb") as fh:
+        r_tkb = client.post("/api/compress", files={"file": ("selfie.jpg", fh, "image/jpeg")}, data={"level": "balanced", "target_kb": "50"})
+    assert r_tkb.status_code == 200, r_tkb.text
+    assert len(r_tkb.content) <= 50 * 1024
+
+    # 6. Media tool (WAV + GIF + compress_mp4) if FFmpeg available
+    if media_tools_available():
+        vid = tmp_path / "clip.mp4"
+        make_sample_video(vid)
+        with vid.open("rb") as fh:
+            r_wav = client.post("/api/media/tool", files={"file": ("clip.mp4", fh, "video/mp4")}, data={"target": "wav", "start_sec": "0", "end_sec": "0.5"})
+        assert r_wav.status_code == 200, r_wav.text
+        assert r_wav.content[:4] == b"RIFF"
+
+        with vid.open("rb") as fh:
+            r_gif = client.post("/api/media/tool", files={"file": ("clip.mp4", fh, "video/mp4")}, data={"target": "gif"})
+        assert r_gif.status_code == 200, r_gif.text
+        assert r_gif.content[:6] in (b"GIF89a", b"GIF87a")
+
+    # 7. New SEO routes
+    for slug in ("/pisah-pdf", "/kunci-pdf", "/resize-foto", "/buat-qr", "/kompres-video"):
+        assert client.get(slug).status_code == 200

@@ -11,8 +11,8 @@
   <meta name="google-site-verification" content="o4V1oDVHP1ENSbv76zl0R63IEom_5_UqDFhKH93oFA4">
   <meta name="google-adsense-account" content="ca-pub-6898176272342462">
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6898176272342462" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="/static/style.css?v=38">
-  <script src="/static/loader.js?v=6" defer></script><script src="/static/app.js?v=29" defer></script>
+  <link rel="stylesheet" href="/static/style.css?v=39">
+  <script src="/static/loader.js?v=6" defer></script><script src="/static/app.js?v=30" defer></script>
 </head>
 <body>
 <div class="cv-root is-mono" id="cv-root">
@@ -30,7 +30,7 @@
 
   <div class="layout" id="layout">
     <main class="main">
-      <section class="hero-stage" id="converter-tabs" data-default-tab="{{DEFAULT_TAB}}" data-default-img-out="{{DEFAULT_IMG_OUT}}" data-default-doc-out="{{DEFAULT_DOC_OUT}}" data-default-doc-sub="{{DEFAULT_DOC_SUB}}">
+      <section class="hero-stage" id="converter-tabs" data-default-tab="{{DEFAULT_TAB}}" data-default-img-out="{{DEFAULT_IMG_OUT}}" data-default-doc-out="{{DEFAULT_DOC_OUT}}" data-default-doc-sub="{{DEFAULT_DOC_SUB}}" data-default-img-sub="{{DEFAULT_IMG_SUB}}" data-default-media-sub="{{DEFAULT_MEDIA_SUB}}">
         <div class="hero-fold">
         <div class="pv-hero-wrap">
           <div class="pv-copy-halo" aria-hidden="true"></div>
@@ -231,7 +231,11 @@
                     </button>
                     <button type="button" class="submode-btn" id="media-src-file" data-media-src="file" aria-pressed="false">
                       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
-                      <span>Dari file di perangkat</span>
+                      <span>Ubah &amp; Potong</span>
+                    </button>
+                    <button type="button" class="submode-btn" id="media-src-compress" data-media-src="compress" aria-pressed="false">
+                      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="m14 10 7-7"/><path d="m3 21 7-7"/></svg>
+                      <span>Kompres Video</span>
                     </button>
                   </div>
                   <span class="workspace-hint">Gratis tanpa akun</span>
@@ -306,6 +310,10 @@
                         <select id="upload-output">
                           <option value="mp3">Musik / Suara (MP3)</option>
                           <option value="mp4">Video (MP4)</option>
+                          <option value="wav">Audio Jernih (WAV)</option>
+                          <option value="m4a">Audio iPhone/AAC (M4A)</option>
+                          <option value="ogg">Audio Ringan (OGG)</option>
+                          <option value="gif">Animasi (GIF)</option>
                         </select>
                       </div>
                       <div class="field-group hidden" id="upload-quality-field">
@@ -325,6 +333,14 @@
                           <option value="320">Terbaik (320 kbps)</option>
                         </select>
                       </div>
+                      <div class="field-group">
+                        <label for="upload-start">Potong mulai (opsional)</label>
+                        <input id="upload-start" class="text-input" type="text" placeholder="00:00">
+                      </div>
+                      <div class="field-group">
+                        <label for="upload-end">Potong akhir (opsional)</label>
+                        <input id="upload-end" class="text-input" type="text" placeholder="00:30">
+                      </div>
                     </div>
                     <div class="control-actions">
                       <button id="process-upload" class="button primary" type="button" disabled>
@@ -333,49 +349,165 @@
                     </div>
                   </div>
                 </div>
+
+                <!-- Sub-view C: Kompres Video -->
+                <div id="media-compress-Pane" class="media-pane hidden">
+                  <label id="vcmp-drop-zone" class="drop-zone" for="vcmp-file">
+                    <span class="drop-icon-box" aria-hidden="true">
+                      <svg class="icon" viewBox="0 0 24 24"><path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="m14 10 7-7"/><path d="m3 21 7-7"/></svg>
+                    </span>
+                    <strong id="vcmp-label">Pilih file video untuk diperkecil ukurannya</strong>
+                    <span class="muted">Cocok agar video mudah dikirim lewat WhatsApp atau Telegram · Maks 100 MB</span>
+                    <span class="drop-pick-cta">Pilih video</span>
+                    <input id="vcmp-file" type="file" accept="video/*">
+                  </label>
+                  <div class="control-bar">
+                    <div class="control-fields">
+                      <div class="field-group">
+                        <label for="vcmp-preset">Target kompresi</label>
+                        <select id="vcmp-preset">
+                          <option value="whatsapp" selected>Hemat kuota / WhatsApp (480p)</option>
+                          <option value="balanced">Seimbang (720p HD)</option>
+                          <option value="light">Ringan (1080p tajam)</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="control-actions">
+                      <button id="process-vcmp" class="button primary" type="button" disabled>
+                        <span class="btn-text">Kompres Video</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
 
             <!-- WORKSPACE 2: GAMBAR -->
-            <div class="workspace-slot" id="panel-image" role="region" aria-label="Konversi Gambar" {{PANEL_IMAGE_ATTR}}>
+            <div class="workspace-slot" id="panel-image" role="region" aria-label="Alat Gambar dan QR" {{PANEL_IMAGE_ATTR}}>
               <div class="workspace-box">
-                <label id="image-drop-zone" class="drop-zone" for="image-file">
-                  <span class="drop-icon-box" aria-hidden="true">
-                    <svg class="icon" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
-                  </span>
-                  <strong id="image-file-label">Pilih foto atau gambar dari perangkat</strong>
-                  <span class="muted">Mendukung PNG, JPG, WebP, SVG, ICO, BMP, dan GIF</span>
-                  <span class="drop-pick-cta">Pilih gambar</span>
-                  <input id="image-file" type="file" accept=".png,.jpg,.jpeg,.webp,.svg,.bmp,.gif,.tiff,.tif,.ico,image/*">
-                </label>
+                <div class="workspace-head">
+                  <div class="submode-pills" role="group" aria-label="Pilih alat gambar">
+                    <button type="button" class="submode-btn is-active" id="img-sub-convert" data-img-sub="convert" aria-pressed="true">
+                      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+                      <span>Ubah Format</span>
+                    </button>
+                    <button type="button" class="submode-btn" id="img-sub-resize" data-img-sub="resize" aria-pressed="false">
+                      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
+                      <span>Resize &amp; Pas Foto</span>
+                    </button>
+                    <button type="button" class="submode-btn" id="img-sub-qr" data-img-sub="qr" aria-pressed="false">
+                      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/></svg>
+                      <span>Buat QR Code</span>
+                    </button>
+                  </div>
+                  <span class="workspace-hint">Dukung HEIC iPhone</span>
+                </div>
 
-                <div class="control-bar">
-                  <div class="control-fields">
-                    <div class="field-group">
-                      <label for="image-output">Ubah menjadi</label>
-                      <select id="image-output">
-                        <option value="png">PNG (Jernih &amp; latar transparan)</option>
-                        <option value="jpg">JPG (Foto ringan, cocok di semua HP)</option>
-                        <option value="webp">WebP (Ukuran kecil untuk web)</option>
-                        <option value="svg">SVG (Format vektor)</option>
-                        <option value="ico">ICO (Ikon favicon website)</option>
-                        <option value="bmp">BMP (Gambar bitmap)</option>
-                        <option value="pdf">PDF (Simpan jadi dokumen)</option>
-                      </select>
+                <div id="img-convert-pane" class="img-pane">
+                  <label id="image-drop-zone" class="drop-zone" for="image-file">
+                    <span class="drop-icon-box" aria-hidden="true">
+                      <svg class="icon" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+                    </span>
+                    <strong id="image-file-label">Pilih foto atau gambar dari perangkat</strong>
+                    <span class="muted">Mendukung PNG, JPG, WebP, HEIC (iPhone), SVG, ICO, BMP, dan GIF</span>
+                    <span class="drop-pick-cta">Pilih gambar</span>
+                    <input id="image-file" type="file" accept=".png,.jpg,.jpeg,.webp,.heic,.heif,.svg,.bmp,.gif,.tiff,.tif,.ico,image/*">
+                  </label>
+
+                  <div class="control-bar">
+                    <div class="control-fields">
+                      <div class="field-group">
+                        <label for="image-output">Ubah menjadi</label>
+                        <select id="image-output">
+                          <option value="png">PNG (Jernih &amp; latar transparan)</option>
+                          <option value="jpg">JPG (Foto ringan, cocok di semua HP)</option>
+                          <option value="webp">WebP (Ukuran kecil untuk web)</option>
+                          <option value="svg">SVG (Format vektor)</option>
+                          <option value="ico">ICO (Ikon favicon website)</option>
+                          <option value="bmp">BMP (Gambar bitmap)</option>
+                          <option value="pdf">PDF (Simpan jadi dokumen)</option>
+                        </select>
+                      </div>
+                      <div class="field-group">
+                        <label for="image-quality">Kualitas gambar</label>
+                        <select id="image-quality">
+                          <option value="high">Paling tajam</option>
+                          <option value="standard" selected>Standar (Disarankan)</option>
+                          <option value="compact">Ukuran lebih kecil</option>
+                        </select>
+                      </div>
                     </div>
-                    <div class="field-group">
-                      <label for="image-quality">Kualitas gambar</label>
-                      <select id="image-quality">
-                        <option value="high">Paling tajam</option>
-                        <option value="standard" selected>Standar (Disarankan)</option>
-                        <option value="compact">Ukuran lebih kecil</option>
-                      </select>
+                    <div class="control-actions">
+                      <button id="process-image" class="button primary" type="button" disabled>
+                        <span class="btn-text">Ubah ke PNG</span>
+                      </button>
                     </div>
                   </div>
-                  <div class="control-actions">
-                    <button id="process-image" class="button primary" type="button" disabled>
-                      <span class="btn-text">Ubah ke PNG</span>
-                    </button>
+                </div>
+
+                <!-- Sub-pane 2B: Resize & Pas Foto -->
+                <div id="img-resize-pane" class="img-pane hidden">
+                  <label id="rsz-drop-zone" class="drop-zone" for="rsz-file">
+                    <span class="drop-icon-box" aria-hidden="true">
+                      <svg class="icon" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
+                    </span>
+                    <strong id="rsz-label">Pilih foto untuk diubah ukurannya</strong>
+                    <span class="muted">Potong otomatis pas tengah untuk pas foto 3×4, 4×6, 2×3, atau ukuran piksel bebas</span>
+                    <span class="drop-pick-cta">Pilih foto</span>
+                    <input id="rsz-file" type="file" accept=".png,.jpg,.jpeg,.webp,.heic,.heif,.bmp,.tiff,image/*">
+                  </label>
+                  <div class="control-bar">
+                    <div class="control-fields">
+                      <div class="field-group">
+                        <label for="rsz-preset">Ukuran tujuan</label>
+                        <select id="rsz-preset">
+                          <option value="3x4" selected>Pas Foto 3×4 cm (354×472 px)</option>
+                          <option value="4x6">Pas Foto 4×6 cm (472×709 px)</option>
+                          <option value="2x3">Pas Foto 2×3 cm (236×354 px)</option>
+                          <option value="ig_square">Kotak Instagram (1080×1080 px)</option>
+                          <option value="hd">Full HD (1920×1080 px)</option>
+                          <option value="custom">Ukuran piksel bebas…</option>
+                        </select>
+                      </div>
+                      <div class="field-group hidden" id="rsz-custom-w-field">
+                        <label for="rsz-width">Lebar (px)</label>
+                        <input id="rsz-width" class="text-input" type="number" min="32" max="4096" value="1080">
+                      </div>
+                      <div class="field-group hidden" id="rsz-custom-h-field">
+                        <label for="rsz-height">Tinggi (px)</label>
+                        <input id="rsz-height" class="text-input" type="number" min="32" max="4096" value="1080">
+                      </div>
+                      <div class="field-group">
+                        <label for="rsz-output">Format hasil</label>
+                        <select id="rsz-output">
+                          <option value="jpg" selected>JPG</option>
+                          <option value="png">PNG</option>
+                          <option value="webp">WebP</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="control-actions">
+                      <button id="process-rsz" class="button primary" type="button" disabled>
+                        <span class="btn-text">Ubah Ukuran</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Sub-pane 2C: Buat QR Code -->
+                <div id="img-qr-pane" class="img-pane hidden">
+                  <div class="qr-gen-grid">
+                    <div class="qr-gen-form">
+                      <div class="field-group">
+                        <label for="qr-gen-text">Teks, tautan website, atau nomor WhatsApp</label>
+                        <input id="qr-gen-text" class="text-input" type="text" placeholder="https://zeconvert.vercel.app/" value="https://zeconvert.vercel.app/">
+                      </div>
+                      <div class="control-actions" style="margin-top:12px">
+                        <button id="qr-dl-png" class="button primary small-btn" type="button">Download PNG</button>
+                        <button id="qr-dl-svg" class="button ghost small-btn" type="button">Download SVG</button>
+                      </div>
+                    </div>
+                    <div class="sign-qr-box" id="qr-gen-preview" aria-label="Pratinjau QR Code"></div>
                   </div>
                 </div>
               </div>
@@ -385,7 +517,7 @@
             <div class="workspace-slot" id="panel-doc" role="region" aria-label="Alat Dokumen dan PDF" {{PANEL_DOC_ATTR}}>
               <div class="workspace-box">
                 <div class="workspace-head">
-                  <div class="submode-pills" role="group" aria-label="Pilih alat dokumen">
+                  <div class="submode-pills doc-tool-grid" role="group" aria-label="Pilih alat dokumen">
                     <button type="button" class="submode-btn is-active" id="doc-sub-convert" data-doc-sub="convert" aria-pressed="true">
                       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                       <span>Konversi</span>
@@ -400,14 +532,17 @@
                     </button>
                     <button type="button" class="submode-btn" id="doc-sub-merge" data-doc-sub="merge" aria-pressed="false">
                       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="10" rx="1.5"/><rect x="13" y="11" width="8" height="10" rx="1.5"/><path d="M11 8h4a2 2 0 0 1 2 2v1"/></svg>
-                      <span>Gabungkan PDF</span>
+                      <span>Gabung &amp; Pisah</span>
                     </button>
                     <button type="button" class="submode-btn" id="doc-sub-sign" data-doc-sub="sign" aria-pressed="false">
                       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
-                      <span>Tanda Tangan PDF</span>
+                      <span>Tanda Tangan</span>
+                    </button>
+                    <button type="button" class="submode-btn" id="doc-sub-security" data-doc-sub="security" aria-pressed="false">
+                      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                      <span>Kunci &amp; Watermark</span>
                     </button>
                   </div>
-                  <span class="workspace-hint">Tanpa watermark</span>
                 </div>
 
                 <!-- Sub-pane 3A: Konversi Dokumen -->
@@ -511,6 +646,16 @@
                           <option value="strong">Maksimal — ukuran paling kecil</option>
                         </select>
                       </div>
+                      <div class="field-group">
+                        <label for="compress-target-kb">Target ukuran (opsional)</label>
+                        <select id="compress-target-kb">
+                          <option value="0" selected>Otomatis (mengikuti tingkat)</option>
+                          <option value="200">Paksa ≤ 200 KB (Syarat CPNS/Portal)</option>
+                          <option value="500">Paksa ≤ 500 KB</option>
+                          <option value="1024">Paksa ≤ 1 MB</option>
+                          <option value="2048">Paksa ≤ 2 MB</option>
+                        </select>
+                      </div>
                     </div>
                     <div class="control-actions">
                       <button id="process-compress" class="button primary" type="button" disabled>
@@ -539,32 +684,81 @@
                   </div>
                 </div>
 
-                <!-- Sub-pane 3B: Gabungkan PDF -->
+                <!-- Sub-pane 3B: Gabung & Pisah / Atur Halaman PDF -->
                 <div id="doc-merge-pane" class="doc-pane hidden">
-                  <label id="merge-drop-zone" class="drop-zone" for="merge-files">
-                    <span class="drop-icon-box" aria-hidden="true">
-                      <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="10" rx="1.5"/><rect x="13" y="11" width="8" height="10" rx="1.5"/><path d="M11 8h4a2 2 0 0 1 2 2v1"/></svg>
-                    </span>
-                    <strong id="merge-label">Pilih 2 atau lebih file PDF untuk digabungkan</strong>
-                    <span class="muted">Kamu bisa menambahkan beberapa PDF sekaligus lalu atur urutannya di bawah</span>
-                    <span class="drop-pick-cta">Tambah file PDF</span>
-                    <input id="merge-files" type="file" accept=".pdf,application/pdf" multiple>
-                  </label>
+                  <div class="inner-switch" role="group" aria-label="Pilih mode gabung atau pisah PDF">
+                    <button type="button" class="sign-tab is-active" id="pdf-org-tab-merge">Gabungkan PDF</button>
+                    <button type="button" class="sign-tab" id="pdf-org-tab-split">Pisah / Hapus / Putar Halaman</button>
+                  </div>
 
-                  <ol id="merge-list" class="merge-list hidden" aria-label="Urutan file PDF"></ol>
+                  <div id="pdf-merge-subpane">
+                    <label id="merge-drop-zone" class="drop-zone" for="merge-files">
+                      <span class="drop-icon-box" aria-hidden="true">
+                        <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="10" rx="1.5"/><rect x="13" y="11" width="8" height="10" rx="1.5"/><path d="M11 8h4a2 2 0 0 1 2 2v1"/></svg>
+                      </span>
+                      <strong id="merge-label">Pilih 2 atau lebih file PDF untuk digabungkan</strong>
+                      <span class="muted">Kamu bisa menambahkan beberapa PDF sekaligus lalu atur urutannya di bawah</span>
+                      <span class="drop-pick-cta">Tambah file PDF</span>
+                      <input id="merge-files" type="file" accept=".pdf,application/pdf" multiple>
+                    </label>
 
-                  <div class="control-bar">
-                    <div class="control-fields">
-                      <div class="field-group">
-                        <label for="merge-filename">Nama file hasil</label>
-                        <input id="merge-filename" class="text-input" type="text" value="gabungan.pdf" placeholder="gabungan.pdf">
+                    <ol id="merge-list" class="merge-list hidden" aria-label="Urutan file PDF"></ol>
+
+                    <div class="control-bar">
+                      <div class="control-fields">
+                        <div class="field-group">
+                          <label for="merge-filename">Nama file hasil</label>
+                          <input id="merge-filename" class="text-input" type="text" value="gabungan.pdf" placeholder="gabungan.pdf">
+                        </div>
+                      </div>
+                      <div class="control-actions">
+                        <button id="merge-clear" class="button ghost small-btn hidden" type="button">Hapus semua</button>
+                        <button id="process-merge" class="button primary" type="button" disabled>
+                          <span class="btn-text">Gabungkan PDF</span>
+                        </button>
                       </div>
                     </div>
-                    <div class="control-actions">
-                      <button id="merge-clear" class="button ghost small-btn hidden" type="button">Hapus semua</button>
-                      <button id="process-merge" class="button primary" type="button" disabled>
-                        <span class="btn-text">Gabungkan PDF</span>
-                      </button>
+                  </div>
+
+                  <div id="pdf-split-subpane" class="hidden">
+                    <label id="org-drop-zone" class="drop-zone" for="org-file">
+                      <span class="drop-icon-box" aria-hidden="true">
+                        <svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                      </span>
+                      <strong id="org-label">Pilih file PDF yang ingin dipisah, dihapus, atau diputar halamannya</strong>
+                      <span class="muted">Contoh rentang halaman: 1-3, 5</span>
+                      <span class="drop-pick-cta">Pilih file PDF</span>
+                      <input id="org-file" type="file" accept=".pdf,application/pdf">
+                    </label>
+                    <div class="control-bar">
+                      <div class="control-fields">
+                        <div class="field-group">
+                          <label for="org-mode">Tindakan</label>
+                          <select id="org-mode">
+                            <option value="extract" selected>Ambil halaman tertentu (Pisah PDF)</option>
+                            <option value="delete">Hapus halaman tertentu</option>
+                            <option value="rotate">Putar halaman (kosongkan = semua)</option>
+                          </select>
+                        </div>
+                        <div class="field-group">
+                          <label for="org-pages">Nomor halaman</label>
+                          <input id="org-pages" class="text-input" type="text" placeholder="Contoh: 1-3, 5">
+                        </div>
+                        <div class="field-group">
+                          <label for="org-rotate">Putar sudut</label>
+                          <select id="org-rotate">
+                            <option value="0" selected>Tidak diputar (0°)</option>
+                            <option value="90">Putar kanan 90°</option>
+                            <option value="180">Putar balik 180°</option>
+                            <option value="270">Putar kiri 90° (270°)</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="control-actions">
+                        <button id="process-org" class="button primary" type="button" disabled>
+                          <span class="btn-text">Proses PDF</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -656,6 +850,77 @@
                       <button id="process-sign" class="button primary" type="button" disabled>
                         <span class="btn-text">Tempel TTD &amp; Download PDF</span>
                       </button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Sub-pane 3D: Kunci Password & Watermark PDF -->
+                <div id="doc-security-pane" class="doc-pane hidden">
+                  <div class="inner-switch" role="group" aria-label="Pilih alat keamanan PDF">
+                    <button type="button" class="sign-tab is-active" id="sec-tab-lock">Kunci / Buka Password</button>
+                    <button type="button" class="sign-tab" id="sec-tab-wm">Watermark &amp; Nomor Halaman</button>
+                  </div>
+
+                  <div id="sec-lock-subpane">
+                    <label id="sec-drop-zone" class="drop-zone" for="sec-file">
+                      <span class="drop-icon-box" aria-hidden="true">
+                        <svg class="icon" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                      </span>
+                      <strong id="sec-label">Pilih file PDF untuk dikunci atau dibuka kata sandinya</strong>
+                      <span class="muted">Enkripsi aman AES-256 langsung tanpa watermark</span>
+                      <span class="drop-pick-cta">Pilih file PDF</span>
+                      <input id="sec-file" type="file" accept=".pdf,application/pdf">
+                    </label>
+                    <div class="control-bar">
+                      <div class="control-fields">
+                        <div class="field-group">
+                          <label for="sec-action">Tindakan</label>
+                          <select id="sec-action">
+                            <option value="lock" selected>Kunci PDF dengan Password</option>
+                            <option value="unlock">Hapus Password PDF (butuh sandi asli)</option>
+                          </select>
+                        </div>
+                        <div class="field-group">
+                          <label for="sec-password">Kata sandi PDF</label>
+                          <input id="sec-password" class="text-input" type="password" placeholder="Masukkan kata sandi">
+                        </div>
+                      </div>
+                      <div class="control-actions">
+                        <button id="process-sec" class="button primary" type="button" disabled>
+                          <span class="btn-text">Kunci PDF</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div id="sec-wm-subpane" class="hidden">
+                    <label id="wm-drop-zone" class="drop-zone" for="wm-file">
+                      <span class="drop-icon-box" aria-hidden="true">
+                        <svg class="icon" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                      </span>
+                      <strong id="wm-label">Pilih file PDF untuk diberi watermark atau nomor halaman</strong>
+                      <span class="muted">Tambahkan cap teks halus di tengah halaman dan/atau penomoran otomatis di bawah</span>
+                      <span class="drop-pick-cta">Pilih file PDF</span>
+                      <input id="wm-file" type="file" accept=".pdf,application/pdf">
+                    </label>
+                    <div class="control-bar">
+                      <div class="control-fields">
+                        <div class="field-group">
+                          <label for="wm-text">Teks watermark (opsional)</label>
+                          <input id="wm-text" class="text-input" type="text" placeholder="Contoh: RAHASIA · COPY">
+                        </div>
+                        <div class="field-group">
+                          <label class="checkbox-label" for="wm-numbers">
+                            <input id="wm-numbers" type="checkbox" checked>
+                            <span>Tambahkan nomor halaman (1 / N)</span>
+                          </label>
+                        </div>
+                      </div>
+                      <div class="control-actions">
+                        <button id="process-wm" class="button primary" type="button" disabled>
+                          <span class="btn-text">Terapkan ke PDF</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>

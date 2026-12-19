@@ -1081,11 +1081,13 @@ async def sign_pdf_endpoint(
 async def compress_file_endpoint(
     file: UploadFile = File(...),
     level: str = Form("balanced"),
+    target_kb: int = Form(0),
 ):
     """Compress PDF, images, Office docs (.docx/.pptx/.xlsx), SVG, or pack other documents into ZIP."""
     from .file_converter import MIME_TYPES, clean_stem, compress_file_sync
 
     safe_level = level if level in {"light", "balanced", "strong"} else "balanced"
+    safe_target_kb = target_kb if target_kb and target_kb >= 20 else None
     orig_name = file.filename or "dokumen"
     ext = Path(orig_name).suffix.lower()
     req_id = uuid.uuid4().hex
@@ -1110,7 +1112,9 @@ async def compress_file_endpoint(
 
     final_path: Path | None = None
     try:
-        final_path, actual_ext = await asyncio.to_thread(compress_file_sync, input_path, orig_name, output_base, safe_level)
+        final_path, actual_ext = await asyncio.to_thread(
+            compress_file_sync, input_path, orig_name, output_base, safe_level, safe_target_kb
+        )
     except RuntimeError as error:
         if final_path:
             final_path.unlink(missing_ok=True)
@@ -1238,6 +1242,311 @@ async def images_to_pdf_endpoint(
             output_path.unlink(missing_ok=True)
 
     return StreamingResponse(iter_pdf(), media_type="application/pdf", headers=headers)
+
+
+async def _stream_temp_file(path: Path, output_name: str, media_type: str, extra_headers: dict[str, str] | None = None) -> StreamingResponse:
+    size = path.stat().st_size
+    headers = {
+        "Content-Disposition": _content_disposition(output_name),
+        "Content-Length": str(size),
+        "X-Output-Name": quote(output_name),
+        "X-Output-Size": str(size),
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+    }
+    if extra_headers:
+        headers.update(extra_headers)
+
+    async def _gen():
+        try:
+            with path.open("rb") as src:
+                while chunk := src.read(256 * 1024):
+                    yield chunk
+        finally:
+            path.unlink(missing_ok=True)
+
+    return StreamingResponse(_gen(), media_type=media_type, headers=headers)
+
+
+@app.post("/api/pdf/organize")
+async def organize_pdf_endpoint(
+    file: UploadFile = File(...),
+    mode: str = Form("extract"),
+    pages: str = Form(""),
+    rotate: int = Form(0),
+):
+    """Split/extract, delete, or rotate pages inside a PDF."""
+    from .file_converter import clean_stem, organize_pdf_sync
+
+    if Path(file.filename or "").suffix.lower() != ".pdf":
+        await file.close()
+        raise HTTPException(400, "File harus berformat .pdf.")
+    req_id = uuid.uuid4().hex
+    inp = UPLOAD_DIR / f"{req_id}_org.pdf"
+    out = OUTPUT_DIR / f"{req_id}_org_out.pdf"
+    total = 0
+    try:
+        with inp.open("wb") as fh:
+            while chunk := await file.read(256 * 1024):
+                total += len(chunk)
+                if total > 50 * 1024 * 1024:
+                    raise HTTPException(413, "Ukuran PDF maksimal 50 MB.")
+                fh.write(chunk)
+    finally:
+        await file.close()
+    if total == 0:
+        inp.unlink(missing_ok=True)
+        raise HTTPException(400, "File PDF kosong.")
+    try:
+        total_pages = await asyncio.to_thread(organize_pdf_sync, inp, out, mode, pages, rotate)
+    except RuntimeError as err:
+        out.unlink(missing_ok=True)
+        raise HTTPException(422, str(err))
+    finally:
+        inp.unlink(missing_ok=True)
+    suffix = "putar" if mode == "rotate" else ("hapus-hal" if mode == "delete" else "pisah")
+    return await _stream_temp_file(out, f"{clean_stem(file.filename or 'dokumen')}-{suffix}.pdf", "application/pdf", {"X-Total-Pages": str(total_pages)})
+
+
+@app.post("/api/pdf/protect")
+async def protect_pdf_endpoint(
+    file: UploadFile = File(...),
+    action: str = Form("lock"),
+    password: str = Form(...),
+):
+    """Lock a PDF with AES-256 password or unlock a protected PDF using its password."""
+    from .file_converter import clean_stem, protect_unlock_pdf_sync
+
+    if Path(file.filename or "").suffix.lower() != ".pdf":
+        await file.close()
+        raise HTTPException(400, "File harus berformat .pdf.")
+    req_id = uuid.uuid4().hex
+    inp = UPLOAD_DIR / f"{req_id}_sec.pdf"
+    out = OUTPUT_DIR / f"{req_id}_sec_out.pdf"
+    total = 0
+    try:
+        with inp.open("wb") as fh:
+            while chunk := await file.read(256 * 1024):
+                total += len(chunk)
+                if total > 50 * 1024 * 1024:
+                    raise HTTPException(413, "Ukuran PDF maksimal 50 MB.")
+                fh.write(chunk)
+    finally:
+        await file.close()
+    if total == 0:
+        inp.unlink(missing_ok=True)
+        raise HTTPException(400, "File PDF kosong.")
+    try:
+        await asyncio.to_thread(protect_unlock_pdf_sync, inp, out, action, password)
+    except RuntimeError as err:
+        out.unlink(missing_ok=True)
+        raise HTTPException(422, str(err))
+    finally:
+        inp.unlink(missing_ok=True)
+    suffix = "terbuka" if action == "unlock" else "terkunci"
+    return await _stream_temp_file(out, f"{clean_stem(file.filename or 'dokumen')}-{suffix}.pdf", "application/pdf")
+
+
+@app.post("/api/pdf/watermark")
+async def watermark_pdf_endpoint(
+    file: UploadFile = File(...),
+    text: str = Form(""),
+    page_numbers: str = Form("false"),
+):
+    """Stamp text watermark and/or page numbers onto a PDF."""
+    from .file_converter import clean_stem, watermark_pdf_sync
+
+    if Path(file.filename or "").suffix.lower() != ".pdf":
+        await file.close()
+        raise HTTPException(400, "File harus berformat .pdf.")
+    req_id = uuid.uuid4().hex
+    inp = UPLOAD_DIR / f"{req_id}_wm.pdf"
+    out = OUTPUT_DIR / f"{req_id}_wm_out.pdf"
+    total = 0
+    try:
+        with inp.open("wb") as fh:
+            while chunk := await file.read(256 * 1024):
+                total += len(chunk)
+                if total > 50 * 1024 * 1024:
+                    raise HTTPException(413, "Ukuran PDF maksimal 50 MB.")
+                fh.write(chunk)
+    finally:
+        await file.close()
+    if total == 0:
+        inp.unlink(missing_ok=True)
+        raise HTTPException(400, "File PDF kosong.")
+    add_nums = str(page_numbers).lower() in {"1", "true", "yes", "on"}
+    try:
+        total_pages = await asyncio.to_thread(watermark_pdf_sync, inp, out, text, add_nums)
+    except RuntimeError as err:
+        out.unlink(missing_ok=True)
+        raise HTTPException(422, str(err))
+    finally:
+        inp.unlink(missing_ok=True)
+    return await _stream_temp_file(out, f"{clean_stem(file.filename or 'dokumen')}-watermark.pdf", "application/pdf", {"X-Total-Pages": str(total_pages)})
+
+
+@app.post("/api/image/resize")
+async def resize_image_endpoint(
+    file: UploadFile = File(...),
+    preset: str = Form("3x4"),
+    width: int = Form(0),
+    height: int = Form(0),
+    output: str = Form("jpg"),
+):
+    """Resize & smart center-crop images (Pas Foto 3x4/4x6/2x3, 1080x1080, HD, or custom px)."""
+    from .file_converter import IMAGE_INPUT_EXTS, MIME_TYPES, clean_stem, resize_image_sync
+
+    ext = Path(file.filename or "").suffix.lower()
+    if ext not in IMAGE_INPUT_EXTS:
+        await file.close()
+        raise HTTPException(400, "Format gambar tidak didukung.")
+    req_id = uuid.uuid4().hex
+    inp = UPLOAD_DIR / f"{req_id}_rsz{ext}"
+    out_base = OUTPUT_DIR / f"{req_id}_rsz_out"
+    total = 0
+    try:
+        with inp.open("wb") as fh:
+            while chunk := await file.read(256 * 1024):
+                total += len(chunk)
+                if total > 30 * 1024 * 1024:
+                    raise HTTPException(413, "Ukuran gambar maksimal 30 MB.")
+                fh.write(chunk)
+    finally:
+        await file.close()
+    if total == 0:
+        inp.unlink(missing_ok=True)
+        raise HTTPException(400, "File gambar kosong.")
+    out_path: Path | None = None
+    try:
+        out_path, actual_ext = await asyncio.to_thread(resize_image_sync, inp, file.filename or "foto", out_base, preset, width, height, output)
+    except RuntimeError as err:
+        if out_path:
+            out_path.unlink(missing_ok=True)
+        raise HTTPException(422, str(err))
+    finally:
+        inp.unlink(missing_ok=True)
+    tag = preset if preset in {"3x4", "4x6", "2x3", "ig_square", "hd"} else f"{width}x{height}"
+    return await _stream_temp_file(out_path, f"{clean_stem(file.filename or 'foto')}-{tag}.{actual_ext}", MIME_TYPES.get(actual_ext, "image/jpeg"))
+
+
+@app.post("/api/media/tool")
+async def media_tool_endpoint(
+    file: UploadFile = File(...),
+    target: str = Form("mp3"),
+    preset: str = Form("whatsapp"),
+    start_sec: str = Form(""),
+    end_sec: str = Form(""),
+):
+    """Stateless FFmpeg tool: audio formats (wav/m4a/ogg/mp3), video->gif, trim, and video compression."""
+    from .file_converter import clean_stem
+
+    allowed_targets = {"mp3", "wav", "m4a", "ogg", "gif", "compress_mp4", "mp4"}
+    if target not in allowed_targets:
+        await file.close()
+        raise HTTPException(400, "Format tujuan media tidak didukung.")
+
+    req_id = uuid.uuid4().hex
+    ext = Path(file.filename or "").suffix.lower() or ".mp4"
+    inp = UPLOAD_DIR / f"{req_id}_mt{ext}"
+    out_ext = "mp4" if target in {"compress_mp4", "mp4"} else target
+    out = OUTPUT_DIR / f"{req_id}_mt_out.{out_ext}"
+    total = 0
+    try:
+        with inp.open("wb") as fh:
+            while chunk := await file.read(256 * 1024):
+                total += len(chunk)
+                if total > 100 * 1024 * 1024:
+                    raise HTTPException(413, "Ukuran berkas media maksimal 100 MB untuk alat cepat.")
+                fh.write(chunk)
+    finally:
+        await file.close()
+    if total == 0:
+        inp.unlink(missing_ok=True)
+        raise HTTPException(400, "File media kosong.")
+
+    def _parse_sec(val: str) -> float | None:
+        raw = (val or "").strip()
+        if not raw:
+            return None
+        try:
+            if ":" in raw:
+                parts = [float(p) for p in raw.split(":")]
+                if len(parts) == 2:
+                    return max(0.0, parts[0] * 60 + parts[1])
+                if len(parts) == 3:
+                    return max(0.0, parts[0] * 3600 + parts[1] * 60 + parts[2])
+            return max(0.0, float(raw))
+        except ValueError:
+            raise HTTPException(400, "Format waktu potong tidak valid. Gunakan detik (mis. 15) atau menit:detik (mis. 01:30).")
+
+    s_sec = _parse_sec(start_sec)
+    e_sec = _parse_sec(end_sec)
+    if s_sec is not None and e_sec is not None and e_sec <= s_sec:
+        inp.unlink(missing_ok=True)
+        raise HTTPException(400, "Waktu akhir harus lebih besar dari waktu mulai.")
+
+    cmd = [FFMPEG, "-hide_banner", "-loglevel", "error", "-y"]
+    if s_sec is not None:
+        cmd.extend(["-ss", f"{s_sec:.2f}"])
+    cmd.extend(["-i", str(inp)])
+    if e_sec is not None:
+        dur = e_sec - (s_sec or 0.0)
+        cmd.extend(["-t", f"{dur:.2f}"])
+
+    if target == "mp3":
+        cmd.extend(["-vn", "-c:a", "libmp3lame", "-b:a", "192k", str(out)])
+    elif target == "wav":
+        cmd.extend(["-vn", "-c:a", "pcm_s16le", str(out)])
+    elif target == "m4a":
+        cmd.extend(["-vn", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(out)])
+    elif target == "ogg":
+        cmd.extend(["-vn", "-c:a", "libvorbis", "-q:a", "5", str(out)])
+    elif target == "gif":
+        cmd.extend([
+            "-vf", "fps=12,scale=480:-1:flags=lanczos,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse",
+            "-loop", "0", str(out),
+        ])
+    elif target == "compress_mp4":
+        if preset == "whatsapp":
+            vf, crf, ab = "scale='min(854,iw)':-2", "30", "96k"
+        elif preset == "light":
+            vf, crf, ab = "scale='min(1920,iw)':-2", "24", "128k"
+        else:
+            vf, crf, ab = "scale='min(1280,iw)':-2", "27", "112k"
+        cmd.extend(["-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-crf", crf, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", ab, "-movflags", "+faststart", str(out)])
+    else:
+        cmd.extend(["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", str(out)])
+
+    try:
+        proc = await asyncio.create_subprocess_exec(*cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+        _, stderr = await asyncio.wait_for(proc.communicate(), timeout=240)
+        if proc.returncode != 0 or not out.is_file() or out.stat().st_size == 0:
+            err_msg = stderr.decode("utf-8", "ignore").strip()[-180:]
+            out.unlink(missing_ok=True)
+            raise HTTPException(422, err_msg or "Gagal memproses file media.")
+    except asyncio.TimeoutError:
+        out.unlink(missing_ok=True)
+        raise HTTPException(504, "Proses media melebihi batas waktu.")
+    finally:
+        inp.unlink(missing_ok=True)
+
+    mime_map = {
+        "mp3": "audio/mpeg",
+        "wav": "audio/wav",
+        "m4a": "audio/mp4",
+        "ogg": "audio/ogg",
+        "gif": "image/gif",
+        "mp4": "video/mp4",
+    }
+    saved_pct = max(0, round((1.0 - (out.stat().st_size / total)) * 100)) if total > 0 else 0
+    suffix = "kompres" if target == "compress_mp4" else out_ext
+    return await _stream_temp_file(
+        out,
+        f"{clean_stem(file.filename or 'media')}-{suffix}.{out_ext}",
+        mime_map.get(out_ext, "application/octet-stream"),
+        {"X-Original-Size": str(total), "X-Saved-Percent": str(saved_pct)},
+    )
 
 
 @app.post("/api/jobs/download", status_code=202)

@@ -147,30 +147,39 @@ function selectConverterMode(modeName) {
   }
 }
 
-// --- Video & Music Sub-mode (Link vs Local File) ---
+// --- Video & Music Sub-mode (Link vs Local File vs Compress) ---
 const mediaLinkPane = $('#media-link-Pane');
 const mediaFilePane = $('#media-file-Pane');
+const mediaCompressPane = $('#media-compress-Pane');
 const mediaSrcLinkBtn = $('#media-src-link');
 const mediaSrcFileBtn = $('#media-src-file');
+const mediaSrcCompressBtn = $('#media-src-compress');
 
 function setMediaSubmode(submode, { triggerPicker = false } = {}) {
-  const isFile = submode === 'file';
-  mediaLinkPane?.classList.toggle('hidden', isFile);
-  mediaFilePane?.classList.toggle('hidden', !isFile);
-  mediaSrcLinkBtn?.classList.toggle('is-active', !isFile);
-  mediaSrcFileBtn?.classList.toggle('is-active', isFile);
-  mediaSrcLinkBtn?.setAttribute('aria-pressed', String(!isFile));
-  mediaSrcFileBtn?.setAttribute('aria-pressed', String(isFile));
-  if (isFile && triggerPicker && fileInput) {
+  const mode = ['link', 'file', 'compress'].includes(submode) ? submode : 'link';
+  mediaLinkPane?.classList.toggle('hidden', mode !== 'link');
+  mediaFilePane?.classList.toggle('hidden', mode !== 'file');
+  mediaCompressPane?.classList.toggle('hidden', mode !== 'compress');
+  mediaSrcLinkBtn?.classList.toggle('is-active', mode === 'link');
+  mediaSrcFileBtn?.classList.toggle('is-active', mode === 'file');
+  mediaSrcCompressBtn?.classList.toggle('is-active', mode === 'compress');
+  mediaSrcLinkBtn?.setAttribute('aria-pressed', String(mode === 'link'));
+  mediaSrcFileBtn?.setAttribute('aria-pressed', String(mode === 'file'));
+  mediaSrcCompressBtn?.setAttribute('aria-pressed', String(mode === 'compress'));
+  if (mode === 'file' && triggerPicker && fileInput) {
     window.setTimeout(() => fileInput.click(), 80);
-  } else if (!isFile && input) {
+  } else if (mode === 'link' && input) {
     input.focus();
   }
 }
 
 mediaSrcLinkBtn?.addEventListener('click', () => setMediaSubmode('link'));
 mediaSrcFileBtn?.addEventListener('click', () => setMediaSubmode('file'));
+mediaSrcCompressBtn?.addEventListener('click', () => setMediaSubmode('compress'));
 $('#omni-upload-btn')?.addEventListener('click', () => setMediaSubmode('file', { triggerPicker: true }));
+if (converterHub?.dataset.defaultMediaSub && converterHub.dataset.defaultMediaSub !== 'link') {
+  setMediaSubmode(converterHub.dataset.defaultMediaSub);
+}
 
 // Allow dropping a local video/audio file directly onto the media omnibox even when in Link sub-mode
 const mediaOmnibox = $('#omnibox');
@@ -582,9 +591,9 @@ function setSelectedImage(file) {
     return;
   }
   const ext = (file.name.split('.').pop() || '').toLowerCase();
-  const validExts = ['png', 'jpg', 'jpeg', 'webp', 'svg', 'bmp', 'gif', 'tiff', 'tif', 'ico'];
+  const validExts = ['png', 'jpg', 'jpeg', 'webp', 'heic', 'heif', 'svg', 'bmp', 'gif', 'tiff', 'tif', 'ico'];
   if (!validExts.includes(ext)) {
-    showStatus('Format gambar tidak didukung. Gunakan PNG, JPG, WebP, SVG, BMP, GIF, TIFF, atau ICO.', 'error');
+    showStatus('Format gambar tidak didukung. Gunakan PNG, JPG, WebP, HEIC, SVG, BMP, GIF, TIFF, atau ICO.', 'error');
     return;
   }
   selectedImageFile = file;
@@ -814,9 +823,36 @@ $('#process-url')?.addEventListener('click', async () => {
 
 uploadButton?.addEventListener('click', async () => {
   const file = selectedFile; if (!file) return;
-  uploadButton.disabled = true; setButtonLabel(uploadButton, 'Mengunggah…');
+  const target = $('#upload-output').value;
+  const startSec = ($('#upload-start')?.value || '').trim();
+  const endSec = ($('#upload-end')?.value || '').trim();
+  const useQuickTool = ['wav', 'm4a', 'ogg', 'gif'].includes(target) || Boolean(startSec || endSec);
+
+  uploadButton.disabled = true; setButtonLabel(uploadButton, useQuickTool ? 'Memproses…' : 'Mengunggah…');
   try {
-    const form = new FormData(); form.append('file', file); form.append('output', $('#upload-output').value); form.append('bitrate', $('#upload-bitrate').value); form.append('quality', $('#upload-quality').value);
+    if (useQuickTool) {
+      const form = new FormData();
+      form.append('file', file);
+      form.append('target', target);
+      if (startSec) form.append('start_sec', startSec);
+      if (endSec) form.append('end_sec', endSec);
+      showStatus(`Memproses file menjadi ${target.toUpperCase()}…`, 'info', 'Memproses');
+      const response = await fetch('/api/media/tool', { method: 'POST', body: form });
+      if (!response.ok) {
+        let msg = 'Gagal memproses file media.';
+        try { const err = await response.json(); msg = errorText(err.detail, msg); } catch {}
+        throw new Error(msg);
+      }
+      const blob = await response.blob();
+      const outName = decodeURIComponent(response.headers.get('X-Output-Name') || `hasil.${target}`);
+      const url = URL.createObjectURL(blob);
+      triggerBrowserDownload(url, outName);
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+      showStatus(`Berhasil diubah ke ${target.toUpperCase()} → ${outName}`, 'success', 'Selesai');
+      return;
+    }
+
+    const form = new FormData(); form.append('file', file); form.append('output', target); form.append('bitrate', $('#upload-bitrate').value); form.append('quality', $('#upload-quality').value);
     const response = await fetch('/api/jobs/upload', { method: 'POST', body: form });
     const data = await response.json(); if (!response.ok) throw new Error(errorText(data.detail, 'Upload gagal.'));
     await watchJob(data, { autoDownload: true });
@@ -1352,6 +1388,7 @@ updateDocButtonLabel();
     compress: $('#doc-compress-pane'),
     merge: $('#doc-merge-pane'),
     sign: $('#doc-sign-pane'),
+    security: $('#doc-security-pane'),
   };
 
   function setDocSub(name) {
@@ -1534,6 +1571,7 @@ updateDocButtonLabel();
       const form = new FormData();
       form.append('file', cmpFile);
       form.append('level', cmpLevel?.value || 'balanced');
+      form.append('target_kb', $('#compress-target-kb')?.value || '0');
       const response = await fetch('/api/compress', { method: 'POST', body: form });
       if (!response.ok) {
         let msg = 'Gagal mengompres file.';
@@ -2052,6 +2090,343 @@ updateDocButtonLabel();
     } finally {
       syncSignButton();
       setButtonLabel(signBtn, 'Tempel TTD & Download PDF');
+    }
+  });
+
+  /* --- 3. PDF Split / Delete / Rotate inside Gabung & Pisah --- */
+  const tabMerge = $('#pdf-org-tab-merge');
+  const tabSplit = $('#pdf-org-tab-split');
+  const subMerge = $('#pdf-merge-subpane');
+  const subSplit = $('#pdf-split-subpane');
+  const setOrgTab = (which) => {
+    tabMerge?.classList.toggle('is-active', which === 'merge');
+    tabSplit?.classList.toggle('is-active', which === 'split');
+    subMerge?.classList.toggle('hidden', which !== 'merge');
+    subSplit?.classList.toggle('hidden', which !== 'split');
+  };
+  tabMerge?.addEventListener('click', () => setOrgTab('merge'));
+  tabSplit?.addEventListener('click', () => setOrgTab('split'));
+  if (window.location.pathname === '/pisah-pdf') setOrgTab('split');
+
+  const orgDrop = $('#org-drop-zone');
+  const orgInput = $('#org-file');
+  const orgLabel = $('#org-label');
+  const orgBtn = $('#process-org');
+  let orgFile = null;
+  const pickOrg = (file) => {
+    if (!file || !file.name.toLowerCase().endsWith('.pdf')) { showStatus('Pilih file PDF (.pdf).', 'error'); return; }
+    orgFile = file;
+    orgDrop?.classList.add('has-file');
+    if (orgLabel) orgLabel.textContent = `${file.name} (${fmtSize(file.size)})`;
+    if (orgBtn) orgBtn.disabled = false;
+  };
+  orgInput?.addEventListener('change', () => pickOrg(orgInput.files?.[0]));
+  ['dragenter', 'dragover'].forEach((ev) => orgDrop?.addEventListener(ev, (e) => { e.preventDefault(); orgDrop.classList.add('drag'); }));
+  ['dragleave', 'drop'].forEach((ev) => orgDrop?.addEventListener(ev, (e) => { e.preventDefault(); orgDrop.classList.remove('drag'); if (ev === 'drop') pickOrg(e.dataTransfer?.files?.[0]); }));
+
+  orgBtn?.addEventListener('click', async () => {
+    if (!orgFile) return;
+    orgBtn.disabled = true; setButtonLabel(orgBtn, 'Memproses…');
+    try {
+      const form = new FormData();
+      form.append('file', orgFile);
+      form.append('mode', $('#org-mode')?.value || 'extract');
+      form.append('pages', ($('#org-pages')?.value || '').trim());
+      form.append('rotate', $('#org-rotate')?.value || '0');
+      const res = await fetch('/api/pdf/organize', { method: 'POST', body: form });
+      if (!res.ok) {
+        let msg = 'Gagal memproses halaman PDF.';
+        try { const err = await res.json(); msg = errorText(err.detail, msg); } catch {}
+        throw new Error(msg);
+      }
+      const blob = await res.blob();
+      const outName = decodeURIComponent(res.headers.get('X-Output-Name') || 'hasil.pdf');
+      const pages = res.headers.get('X-Total-Pages');
+      const url = URL.createObjectURL(blob);
+      triggerBrowserDownload(url, outName);
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+      showStatus(`PDF selesai diproses${pages ? ` (${pages} halaman)` : ''} → ${outName}`, 'success', 'Selesai');
+    } catch (err) {
+      showStatus(err.message || 'Gagal memproses PDF.', 'error', 'Gagal');
+    } finally {
+      orgBtn.disabled = !orgFile; setButtonLabel(orgBtn, 'Proses PDF');
+    }
+  });
+
+  /* --- 4. PDF Password Lock/Unlock & Watermark / Page Numbers --- */
+  const tabLock = $('#sec-tab-lock');
+  const tabWm = $('#sec-tab-wm');
+  const subLock = $('#sec-lock-subpane');
+  const subWm = $('#sec-wm-subpane');
+  tabLock?.addEventListener('click', () => {
+    tabLock.classList.add('is-active'); tabWm?.classList.remove('is-active');
+    subLock?.classList.remove('hidden'); subWm?.classList.add('hidden');
+  });
+  tabWm?.addEventListener('click', () => {
+    tabWm.classList.add('is-active'); tabLock?.classList.remove('is-active');
+    subWm?.classList.remove('hidden'); subLock?.classList.add('hidden');
+  });
+
+  const secDrop = $('#sec-drop-zone');
+  const secInput = $('#sec-file');
+  const secLabel = $('#sec-label');
+  const secAction = $('#sec-action');
+  const secBtn = $('#process-sec');
+  let secFile = null;
+  secAction?.addEventListener('change', () => setButtonLabel(secBtn, secAction.value === 'unlock' ? 'Buka Kunci PDF' : 'Kunci PDF'));
+  const pickSec = (file) => {
+    if (!file || !file.name.toLowerCase().endsWith('.pdf')) { showStatus('Pilih file PDF (.pdf).', 'error'); return; }
+    secFile = file; secDrop?.classList.add('has-file');
+    if (secLabel) secLabel.textContent = `${file.name} (${fmtSize(file.size)})`;
+    if (secBtn) secBtn.disabled = false;
+  };
+  secInput?.addEventListener('change', () => pickSec(secInput.files?.[0]));
+  ['dragenter', 'dragover'].forEach((ev) => secDrop?.addEventListener(ev, (e) => { e.preventDefault(); secDrop.classList.add('drag'); }));
+  ['dragleave', 'drop'].forEach((ev) => secDrop?.addEventListener(ev, (e) => { e.preventDefault(); secDrop.classList.remove('drag'); if (ev === 'drop') pickSec(e.dataTransfer?.files?.[0]); }));
+
+  secBtn?.addEventListener('click', async () => {
+    if (!secFile) return;
+    const pwd = ($('#sec-password')?.value || '').trim();
+    if (!pwd) { showStatus('Masukkan kata sandi PDF terlebih dahulu.', 'error'); return; }
+    secBtn.disabled = true; setButtonLabel(secBtn, 'Memproses…');
+    try {
+      const form = new FormData();
+      form.append('file', secFile);
+      form.append('action', secAction?.value || 'lock');
+      form.append('password', pwd);
+      const res = await fetch('/api/pdf/protect', { method: 'POST', body: form });
+      if (!res.ok) {
+        let msg = 'Gagal memproses keamanan PDF.';
+        try { const err = await res.json(); msg = errorText(err.detail, msg); } catch {}
+        throw new Error(msg);
+      }
+      const blob = await res.blob();
+      const outName = decodeURIComponent(res.headers.get('X-Output-Name') || 'dokumen.pdf');
+      const url = URL.createObjectURL(blob);
+      triggerBrowserDownload(url, outName);
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+      showStatus(`Berhasil → ${outName}`, 'success', 'Selesai');
+    } catch (err) {
+      showStatus(err.message || 'Gagal memproses keamanan PDF.', 'error', 'Gagal');
+    } finally {
+      secBtn.disabled = !secFile;
+      setButtonLabel(secBtn, secAction?.value === 'unlock' ? 'Buka Kunci PDF' : 'Kunci PDF');
+    }
+  });
+
+  const wmDrop = $('#wm-drop-zone');
+  const wmInput = $('#wm-file');
+  const wmLabel = $('#wm-label');
+  const wmBtn = $('#process-wm');
+  let wmFile = null;
+  const pickWm = (file) => {
+    if (!file || !file.name.toLowerCase().endsWith('.pdf')) { showStatus('Pilih file PDF (.pdf).', 'error'); return; }
+    wmFile = file; wmDrop?.classList.add('has-file');
+    if (wmLabel) wmLabel.textContent = `${file.name} (${fmtSize(file.size)})`;
+    if (wmBtn) wmBtn.disabled = false;
+  };
+  wmInput?.addEventListener('change', () => pickWm(wmInput.files?.[0]));
+  ['dragenter', 'dragover'].forEach((ev) => wmDrop?.addEventListener(ev, (e) => { e.preventDefault(); wmDrop.classList.add('drag'); }));
+  ['dragleave', 'drop'].forEach((ev) => wmDrop?.addEventListener(ev, (e) => { e.preventDefault(); wmDrop.classList.remove('drag'); if (ev === 'drop') pickWm(e.dataTransfer?.files?.[0]); }));
+
+  wmBtn?.addEventListener('click', async () => {
+    if (!wmFile) return;
+    wmBtn.disabled = true; setButtonLabel(wmBtn, 'Menerapkan…');
+    try {
+      const form = new FormData();
+      form.append('file', wmFile);
+      form.append('text', ($('#wm-text')?.value || '').trim());
+      form.append('page_numbers', $('#wm-numbers')?.checked ? 'true' : 'false');
+      const res = await fetch('/api/pdf/watermark', { method: 'POST', body: form });
+      if (!res.ok) {
+        let msg = 'Gagal menambahkan watermark.';
+        try { const err = await res.json(); msg = errorText(err.detail, msg); } catch {}
+        throw new Error(msg);
+      }
+      const blob = await res.blob();
+      const outName = decodeURIComponent(res.headers.get('X-Output-Name') || 'watermark.pdf');
+      const url = URL.createObjectURL(blob);
+      triggerBrowserDownload(url, outName);
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+      showStatus(`Watermark / nomor halaman diterapkan → ${outName}`, 'success', 'Selesai');
+    } catch (err) {
+      showStatus(err.message || 'Gagal menambahkan watermark.', 'error', 'Gagal');
+    } finally {
+      wmBtn.disabled = !wmFile; setButtonLabel(wmBtn, 'Terapkan ke PDF');
+    }
+  });
+})();
+
+/* Image Sub-tabs (Convert | Resize & Pas Foto | QR Generator) + Video Compressor */
+(function initExtraImageAndMediaTools() {
+  const imgSubBtns = Array.from(document.querySelectorAll('[data-img-sub]'));
+  const imgPanes = {
+    convert: $('#img-convert-pane'),
+    resize: $('#img-resize-pane'),
+    qr: $('#img-qr-pane'),
+  };
+  let qrGenReady = false;
+  let lastQrSvg = '';
+
+  async function renderQrGenerator() {
+    const box = $('#qr-gen-preview');
+    const txt = ($('#qr-gen-text')?.value || '').trim() || 'https://zeconvert.vercel.app/';
+    if (!box) return;
+    if (typeof window.qrcode !== 'function') {
+      await new Promise((resolve, reject) => {
+        const src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';
+        if (document.querySelector(`script[src="${src}"]`)) { resolve(); return; }
+        const s = document.createElement('script');
+        s.src = src; s.onload = resolve; s.onerror = reject;
+        document.head.appendChild(s);
+      }).catch(() => {});
+    }
+    if (typeof window.qrcode !== 'function') return;
+    const qr = window.qrcode(0, 'M');
+    qr.addData(txt);
+    qr.make();
+    lastQrSvg = qr.createSvgTag({ scalable: true, margin: 3 });
+    box.innerHTML = lastQrSvg;
+    qrGenReady = true;
+  }
+
+  function setImgSub(name) {
+    const key = imgPanes[name] ? name : 'convert';
+    imgSubBtns.forEach((b) => {
+      const act = b.dataset.imgSub === key;
+      b.classList.toggle('is-active', act);
+      b.setAttribute('aria-pressed', String(act));
+    });
+    Object.entries(imgPanes).forEach(([k, el]) => el?.classList.toggle('hidden', k !== key));
+    if (key === 'qr' && !qrGenReady) renderQrGenerator();
+  }
+  imgSubBtns.forEach((b) => b.addEventListener('click', () => setImgSub(b.dataset.imgSub)));
+  if (converterHub?.dataset.defaultImgSub) setImgSub(converterHub.dataset.defaultImgSub);
+
+  $('#qr-gen-text')?.addEventListener('input', () => renderQrGenerator());
+  $('#qr-dl-svg')?.addEventListener('click', () => {
+    if (!lastQrSvg) return;
+    const url = URL.createObjectURL(new Blob([lastQrSvg], { type: 'image/svg+xml' }));
+    triggerBrowserDownload(url, 'qrcode-zeconvert.svg');
+    window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+  });
+  $('#qr-dl-png')?.addEventListener('click', () => {
+    if (!lastQrSvg) return;
+    const img = new Image();
+    const svgUrl = URL.createObjectURL(new Blob([lastQrSvg], { type: 'image/svg+xml' }));
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = 640; c.height = 640;
+      const g = c.getContext('2d');
+      if (g) {
+        g.fillStyle = '#ffffff'; g.fillRect(0, 0, 640, 640);
+        g.drawImage(img, 0, 0, 640, 640);
+        c.toBlob((blob) => {
+          if (!blob) return;
+          const u = URL.createObjectURL(blob);
+          triggerBrowserDownload(u, 'qrcode-zeconvert.png');
+          window.setTimeout(() => URL.revokeObjectURL(u), 10000);
+        }, 'image/png');
+      }
+      URL.revokeObjectURL(svgUrl);
+    };
+    img.src = svgUrl;
+  });
+
+  /* Resize & Pas Foto */
+  const rszDrop = $('#rsz-drop-zone');
+  const rszInput = $('#rsz-file');
+  const rszLabel = $('#rsz-label');
+  const rszPreset = $('#rsz-preset');
+  const rszBtn = $('#process-rsz');
+  let rszFile = null;
+
+  rszPreset?.addEventListener('change', () => {
+    const isCustom = rszPreset.value === 'custom';
+    $('#rsz-custom-w-field')?.classList.toggle('hidden', !isCustom);
+    $('#rsz-custom-h-field')?.classList.toggle('hidden', !isCustom);
+  });
+  const pickRsz = (file) => {
+    if (!file) return;
+    rszFile = file; rszDrop?.classList.add('has-file');
+    if (rszLabel) rszLabel.textContent = `${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
+    if (rszBtn) rszBtn.disabled = false;
+  };
+  rszInput?.addEventListener('change', () => pickRsz(rszInput.files?.[0]));
+  ['dragenter', 'dragover'].forEach((ev) => rszDrop?.addEventListener(ev, (e) => { e.preventDefault(); rszDrop.classList.add('drag'); }));
+  ['dragleave', 'drop'].forEach((ev) => rszDrop?.addEventListener(ev, (e) => { e.preventDefault(); rszDrop.classList.remove('drag'); if (ev === 'drop') pickRsz(e.dataTransfer?.files?.[0]); }));
+
+  rszBtn?.addEventListener('click', async () => {
+    if (!rszFile) return;
+    rszBtn.disabled = true; setButtonLabel(rszBtn, 'Mengubah ukuran…');
+    try {
+      const form = new FormData();
+      form.append('file', rszFile);
+      form.append('preset', rszPreset?.value || '3x4');
+      form.append('width', $('#rsz-width')?.value || '1080');
+      form.append('height', $('#rsz-height')?.value || '1080');
+      form.append('output', $('#rsz-output')?.value || 'jpg');
+      const res = await fetch('/api/image/resize', { method: 'POST', body: form });
+      if (!res.ok) {
+        let msg = 'Gagal mengubah ukuran gambar.';
+        try { const err = await res.json(); msg = errorText(err.detail, msg); } catch {}
+        throw new Error(msg);
+      }
+      const blob = await res.blob();
+      const outName = decodeURIComponent(res.headers.get('X-Output-Name') || 'foto-resize.jpg');
+      const url = URL.createObjectURL(blob);
+      triggerBrowserDownload(url, outName);
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+      showStatus(`Ukuran foto berhasil diubah → ${outName}`, 'success', 'Selesai');
+    } catch (err) {
+      showStatus(err.message || 'Gagal mengubah ukuran gambar.', 'error', 'Gagal');
+    } finally {
+      rszBtn.disabled = !rszFile; setButtonLabel(rszBtn, 'Ubah Ukuran');
+    }
+  });
+
+  /* Video Compressor */
+  const vcmpDrop = $('#vcmp-drop-zone');
+  const vcmpInput = $('#vcmp-file');
+  const vcmpLabel = $('#vcmp-label');
+  const vcmpBtn = $('#process-vcmp');
+  let vcmpFile = null;
+  const pickVcmp = (file) => {
+    if (!file) return;
+    vcmpFile = file; vcmpDrop?.classList.add('has-file');
+    if (vcmpLabel) vcmpLabel.textContent = `${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
+    if (vcmpBtn) vcmpBtn.disabled = false;
+  };
+  vcmpInput?.addEventListener('change', () => pickVcmp(vcmpInput.files?.[0]));
+  ['dragenter', 'dragover'].forEach((ev) => vcmpDrop?.addEventListener(ev, (e) => { e.preventDefault(); vcmpDrop.classList.add('drag'); }));
+  ['dragleave', 'drop'].forEach((ev) => vcmpDrop?.addEventListener(ev, (e) => { e.preventDefault(); vcmpDrop.classList.remove('drag'); if (ev === 'drop') pickVcmp(e.dataTransfer?.files?.[0]); }));
+
+  vcmpBtn?.addEventListener('click', async () => {
+    if (!vcmpFile) return;
+    vcmpBtn.disabled = true; setButtonLabel(vcmpBtn, 'Mengompres video…');
+    showStatus('Sedang mengompres video… mohon tunggu sebentar.', 'info', 'Memproses');
+    try {
+      const form = new FormData();
+      form.append('file', vcmpFile);
+      form.append('target', 'compress_mp4');
+      form.append('preset', $('#vcmp-preset')?.value || 'whatsapp');
+      const res = await fetch('/api/media/tool', { method: 'POST', body: form });
+      if (!res.ok) {
+        let msg = 'Gagal mengompres video.';
+        try { const err = await res.json(); msg = errorText(err.detail, msg); } catch {}
+        throw new Error(msg);
+      }
+      const blob = await res.blob();
+      const outName = decodeURIComponent(res.headers.get('X-Output-Name') || 'video-kompres.mp4');
+      const saved = res.headers.get('X-Saved-Percent');
+      const url = URL.createObjectURL(blob);
+      triggerBrowserDownload(url, outName);
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+      showStatus(`Video berhasil dikompres${saved ? ` (hemat ${saved}%)` : ''} → ${outName}`, 'success', 'Selesai');
+    } catch (err) {
+      showStatus(err.message || 'Gagal mengompres video.', 'error', 'Gagal');
+    } finally {
+      vcmpBtn.disabled = !vcmpFile; setButtonLabel(vcmpBtn, 'Kompres Video');
     }
   });
 })();

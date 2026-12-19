@@ -9,11 +9,17 @@ from pathlib import Path
 
 from .config import MAX_OUTPUT_BYTES, OUTPUT_DIR
 
-IMAGE_INPUT_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".svg", ".bmp", ".gif", ".tiff", ".tif", ".ico"}
-DOC_INPUT_EXTS = {".pdf", ".docx", ".txt", ".md"}
+IMAGE_INPUT_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".svg", ".bmp", ".gif", ".tiff", ".tif", ".ico", ".heic", ".heif"}
+DOC_INPUT_EXTS = {".pdf", ".docx", ".txt", ".md", ".csv"}
 
 IMAGE_OUTPUTS = {"png", "jpg", "webp", "svg", "ico", "bmp", "pdf"}
 DOC_OUTPUTS = {"pdf", "docx", "png", "jpg", "webp", "txt"}
+
+try:
+    import pillow_heif
+    pillow_heif.register_heif_opener()
+except Exception:
+    pass
 
 MIME_TYPES = {
     "mp3": "audio/mpeg",
@@ -47,7 +53,7 @@ def allowed_outputs_for_ext(ext: str) -> set[str]:
         return {"docx", "png", "jpg", "webp", "txt"}
     if ext == ".docx":
         return {"pdf", "txt"}
-    if ext in {".txt", ".md"}:
+    if ext in {".txt", ".md", ".csv"}:
         return {"pdf", "docx"}
     return set()
 
@@ -436,7 +442,7 @@ def _convert_document_sync(input_path: Path, ext: str, output_base: Path, target
             out.write_text("\n\n".join(lines), encoding="utf-8")
             return out, "txt"
 
-    if ext in {".txt", ".md"}:
+    if ext in {".txt", ".md", ".csv"}:
         raw_text = input_path.read_text(encoding="utf-8", errors="replace")
         if target == "docx":
             import docx
@@ -771,22 +777,69 @@ def _compress_ooxml_sync(input_path: Path, output_path: Path, cfg: dict) -> None
         raise RuntimeError("File dokumen Office rusak atau tidak valid.") from exc
 
 
-def compress_file_sync(input_path: Path, original_name: str, output_base: Path, level: str = "balanced") -> tuple[Path, str]:
-    """Compress PDF, images, Office docs (.docx/.pptx/.xlsx), SVG, or archive any other document into ZIP."""
+def compress_file_sync(
+    input_path: Path,
+    original_name: str,
+    output_base: Path,
+    level: str = "balanced",
+    target_kb: int | None = None,
+) -> tuple[Path, str]:
+    """Compress PDF, images (incl. HEIC), Office docs (.docx/.pptx/.xlsx), SVG, or archive other docs to ZIP."""
     cfg = COMPRESS_LEVELS.get(level, COMPRESS_LEVELS["balanced"])
     ext = Path(original_name or input_path.name).suffix.lower()
     orig_size = input_path.stat().st_size
+    target_bytes = int(target_kb) * 1024 if target_kb and int(target_kb) >= 20 else None
 
     if ext == ".pdf":
         out = output_base.with_suffix(".pdf")
-        _compress_pdf_sync(input_path, out, cfg)
+        if target_bytes and orig_size > target_bytes:
+            # Try progressive levels to fit under target_kb
+            for try_cfg in (
+                cfg,
+                {"pdf_max_dim": 1100, "pdf_q": 50},
+                {"pdf_max_dim": 850, "pdf_q": 38},
+                {"pdf_max_dim": 650, "pdf_q": 28},
+            ):
+                _compress_pdf_sync(input_path, out, try_cfg)
+                if out.stat().st_size <= target_bytes:
+                    break
+        else:
+            _compress_pdf_sync(input_path, out, cfg)
         if out.stat().st_size >= orig_size:
             shutil.copy2(input_path, out)
         return out, "pdf"
 
-    if ext in {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tiff", ".tif", ".svg"}:
+    if ext in {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tiff", ".tif", ".svg", ".heic", ".heif"}:
         raw = input_path.read_bytes()
         try:
+            if target_bytes and ext != ".svg":
+                from PIL import Image, ImageOps
+                pil = ImageOps.exif_transpose(Image.open(io.BytesIO(raw)))
+                if pil.mode not in {"RGB", "L"}:
+                    if pil.mode in {"RGBA", "LA"}:
+                        bg = Image.new("RGB", pil.size, (255, 255, 255))
+                        bg.paste(pil, mask=pil.split()[-1])
+                        pil = bg
+                    else:
+                        pil = pil.convert("RGB")
+                best = None
+                for max_d in (1800, 1400, 1100, 850, 640, 480):
+                    work = pil.copy()
+                    if max(work.size) > max_d:
+                        work.thumbnail((max_d, max_d), Image.Resampling.LANCZOS)
+                    for q in (80, 65, 50, 38, 28, 20):
+                        b = io.BytesIO()
+                        work.save(b, format="JPEG", quality=q, optimize=True, progressive=True)
+                        cand = b.getvalue()
+                        best = cand
+                        if len(cand) <= target_bytes:
+                            out = output_base.with_suffix(".jpg")
+                            out.write_bytes(cand)
+                            return out, "jpg"
+                out = output_base.with_suffix(".jpg")
+                out.write_bytes(best or raw)
+                return out, "jpg"
+
             comp_bytes, out_ext = _compress_image_bytes(raw, ext, cfg)
         except Exception as exc:
             raise RuntimeError("File gambar tidak dapat dibaca atau rusak.") from exc
@@ -810,6 +863,224 @@ def compress_file_sync(input_path: Path, original_name: str, output_base: Path, 
     with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zout:
         zout.write(input_path, arcname=arc_name)
     return out, "zip"
+
+
+def _parse_page_spec(spec: str, total: int) -> list[int]:
+    """Parse '1-3, 5, 7-8' into 0-based page indices."""
+    indices: list[int] = []
+    for part in (spec or "").replace(";", ",").split(","):
+        token = part.strip()
+        if not token:
+            continue
+        if "-" in token:
+            a_s, b_s = token.split("-", 1)
+            if not a_s.strip().isdigit() or not b_s.strip().isdigit():
+                raise RuntimeError(f"Rentang halaman '{token}' tidak valid. Contoh: 1-3, 5")
+            a, b = int(a_s.strip()), int(b_s.strip())
+            if a < 1 or b < 1 or a > total or b > total:
+                raise RuntimeError(f"Nomor halaman harus antara 1 sampai {total}.")
+            step = 1 if a <= b else -1
+            for p in range(a, b + step, step):
+                indices.append(p - 1)
+        else:
+            if not token.isdigit():
+                raise RuntimeError(f"Nomor halaman '{token}' tidak valid.")
+            p = int(token)
+            if p < 1 or p > total:
+                raise RuntimeError(f"Nomor halaman harus antara 1 sampai {total}.")
+            indices.append(p - 1)
+    return indices
+
+
+def organize_pdf_sync(
+    input_path: Path,
+    output_path: Path,
+    mode: str = "extract",
+    pages_spec: str = "",
+    rotate_deg: int = 0,
+) -> int:
+    """Split/extract pages, delete pages, or rotate pages in a PDF."""
+    import fitz
+
+    try:
+        doc = fitz.open(str(input_path))
+    except Exception as exc:
+        raise RuntimeError("File PDF tidak dapat dibaca atau rusak.") from exc
+
+    try:
+        if doc.is_encrypted:
+            raise RuntimeError("File PDF terkunci kata sandi. Buka kuncinya terlebih dahulu.")
+        total = len(doc)
+        if total == 0:
+            raise RuntimeError("File PDF kosong.")
+
+        rot = int(rotate_deg) % 360
+        if rot not in {0, 90, 180, 270}:
+            rot = 0
+
+        if mode == "rotate":
+            targets = _parse_page_spec(pages_spec, total) if pages_spec.strip() else list(range(total))
+            for idx in set(targets):
+                doc[idx].set_rotation((doc[idx].rotation + rot) % 360)
+            doc.save(str(output_path), deflate=True, garbage=3)
+            return len(doc)
+
+        parsed = _parse_page_spec(pages_spec, total)
+        if not parsed:
+            raise RuntimeError(f"Masukkan nomor halaman (1 sampai {total}), misalnya: 1-3, 5.")
+
+        if mode == "delete":
+            to_remove = set(parsed)
+            keep = [i for i in range(total) if i not in to_remove]
+            if not keep:
+                raise RuntimeError("Tidak boleh menghapus seluruh halaman PDF.")
+            doc.select(keep)
+        else:
+            # extract / split
+            doc.select(parsed)
+
+        if rot:
+            for page in doc:
+                page.set_rotation((page.rotation + rot) % 360)
+
+        doc.save(str(output_path), deflate=True, garbage=3)
+        return len(doc)
+    finally:
+        doc.close()
+
+
+def protect_unlock_pdf_sync(input_path: Path, output_path: Path, action: str, password: str) -> None:
+    """Encrypt PDF with AES-256 password or decrypt an encrypted PDF using the provided password."""
+    import fitz
+
+    pwd = (password or "").strip()
+    if not pwd:
+        raise RuntimeError("Masukkan kata sandi PDF terlebih dahulu.")
+
+    try:
+        doc = fitz.open(str(input_path))
+    except Exception as exc:
+        raise RuntimeError("File PDF tidak dapat dibaca atau rusak.") from exc
+
+    try:
+        if action == "unlock":
+            if not doc.is_encrypted:
+                doc.save(str(output_path), deflate=True)
+                return
+            if not doc.authenticate(pwd):
+                raise RuntimeError("Kata sandi salah. PDF tidak dapat dibuka.")
+            doc.save(str(output_path), encryption=fitz.PDF_ENCRYPT_NONE, deflate=True, garbage=3)
+        else:
+            if doc.is_encrypted:
+                raise RuntimeError("PDF ini sudah terkunci kata sandi.")
+            perms = fitz.PDF_PERM_PRINT | fitz.PDF_PERM_COPY
+            doc.save(
+                str(output_path),
+                encryption=fitz.PDF_ENCRYPT_AES_256,
+                user_pw=pwd,
+                owner_pw=pwd,
+                permissions=perms,
+                deflate=True,
+                garbage=3,
+            )
+    finally:
+        doc.close()
+
+
+def watermark_pdf_sync(
+    input_path: Path,
+    output_path: Path,
+    watermark_text: str = "",
+    add_page_numbers: bool = False,
+) -> int:
+    """Stamp subtle text watermark and/or bottom-center page numbers onto every page of a PDF."""
+    import fitz
+
+    wm = (watermark_text or "").strip()[:80]
+    if not wm and not add_page_numbers:
+        raise RuntimeError("Isi teks watermark atau aktifkan nomor halaman.")
+
+    try:
+        doc = fitz.open(str(input_path))
+    except Exception as exc:
+        raise RuntimeError("File PDF tidak dapat dibaca atau rusak.") from exc
+
+    try:
+        if doc.is_encrypted:
+            raise RuntimeError("File PDF terkunci kata sandi.")
+        total = len(doc)
+        if total == 0:
+            raise RuntimeError("File PDF kosong.")
+
+        for idx, page in enumerate(doc, start=1):
+            pw, ph = page.rect.width, page.rect.height
+            if wm:
+                font_size = max(24.0, min(56.0, pw / max(len(wm) * 0.72, 6.0)))
+                tw = fitz.get_text_length(wm, fontname="helv", fontsize=font_size)
+                pt = fitz.Point((pw - tw) / 2.0, ph / 2.0)
+                page.insert_text(
+                    pt,
+                    wm,
+                    fontname="helv",
+                    fontsize=font_size,
+                    color=(0.45, 0.45, 0.52),
+                    fill_opacity=0.22,
+                    overlay=True,
+                )
+            if add_page_numbers:
+                label = f"{idx} / {total}"
+                box = fitz.Rect(0, ph - 32, pw, ph - 10)
+                page.insert_textbox(
+                    box,
+                    label,
+                    fontname="helv",
+                    fontsize=10,
+                    color=(0.35, 0.35, 0.42),
+                    align=fitz.TEXT_ALIGN_CENTER,
+                    overlay=True,
+                )
+        doc.save(str(output_path), deflate=True, garbage=3)
+        return total
+    finally:
+        doc.close()
+
+
+RESIZE_PRESETS = {
+    "3x4": (354, 472),
+    "4x6": (472, 709),
+    "2x3": (236, 354),
+    "ig_square": (1080, 1080),
+    "hd": (1920, 1080),
+}
+
+
+def resize_image_sync(
+    input_path: Path,
+    original_name: str,
+    output_base: Path,
+    preset: str = "3x4",
+    width: int = 0,
+    height: int = 0,
+    output_format: str = "jpg",
+) -> tuple[Path, str]:
+    """Resize & smart center-crop image for pas foto (3x4, 4x6, 2x3) or custom pixel dimensions."""
+    from PIL import Image, ImageOps
+
+    target_fmt = output_format if output_format in {"jpg", "png", "webp"} else "jpg"
+    if preset in RESIZE_PRESETS:
+        tw, th = RESIZE_PRESETS[preset]
+    else:
+        tw, th = max(32, min(4096, int(width or 1080))), max(32, min(4096, int(height or 1080)))
+
+    try:
+        img = ImageOps.exif_transpose(Image.open(input_path))
+    except Exception as exc:
+        raise RuntimeError("File gambar tidak dapat dibaca atau rusak.") from exc
+
+    fitted = ImageOps.fit(img, (tw, th), method=Image.Resampling.LANCZOS, centering=(0.5, 0.38))
+    out = output_base.with_suffix(f".{target_fmt}")
+    _save_pillow_image(fitted, out, target_fmt, "high")
+    return out, target_fmt
 
 
 def images_to_pdf_sync(input_paths: list[Path], output_path: Path, page_size: str = "a4") -> int:

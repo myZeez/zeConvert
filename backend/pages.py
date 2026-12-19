@@ -45,6 +45,61 @@ HOME_PAGES = {
 <h2>Mengapa Foto Tetap 100% Privat?</h2>
 <p>Seluruh proses pemisahan latar belakang berjalan langsung di browser perangkatmu menggunakan WebAssembly/WebGPU. Foto tidak pernah dikirim ke server pihak ketiga sehingga aman untuk pas foto, dokumen identitas, maupun foto produk toko online.</p>""",
     },
+    "pisah-pdf": {
+        "title": "Pisah, Hapus & Putar Halaman PDF Online Gratis — zeConvert",
+        "description": "Ambil halaman tertentu, hapus halaman tidak terpakai, atau putar halaman PDF yang miring secara gratis tanpa watermark.",
+        "h1": "Pisah & atur halaman PDF",
+        "sub": "Ekstrak halaman tertentu, hapus halaman kosong, atau putar halaman PDF 90°–270° langsung dari browser.",
+        "default_tab": "document",
+        "default_doc_sub": "merge",
+        "default_img_out": "png",
+        "default_doc_out": "pdf",
+        "extra": """<h2>Cara Memisah atau Memutar Halaman PDF</h2><p>Unggah file PDF, pilih tab <strong>Pisah / Hapus / Putar Halaman</strong>, masukkan nomor halaman (mis. <code>1-3, 5</code>), lalu klik <strong>Proses PDF</strong>.</p>""",
+    },
+    "kunci-pdf": {
+        "title": "Kunci Password, Buka Kunci & Watermark PDF Gratis — zeConvert",
+        "description": "Lindungi PDF dengan kata sandi AES-256, hapus kata sandi PDF, atau tambahkan watermark teks dan nomor halaman otomatis.",
+        "h1": "Kunci & watermark PDF",
+        "sub": "Beri password keamanan pada dokumen PDF penting, buka password PDF, atau tempelkan watermark dan nomor halaman.",
+        "default_tab": "document",
+        "default_doc_sub": "security",
+        "default_img_out": "png",
+        "default_doc_out": "pdf",
+        "extra": """<h2>Keamanan Dokumen PDF</h2><p>Gunakan enkripsi AES-256 untuk melindungi dokumen rahasia, atau tambahkan watermark teks dan penomoran halaman otomatis dalam hitungan detik.</p>""",
+    },
+    "resize-foto": {
+        "title": "Ubah Ukuran Foto & Pas Foto 3×4, 4×6 Online Gratis — zeConvert",
+        "description": "Ubah ukuran dan potong foto otomatis menjadi pas foto 3×4, 4×6, 2×3, 1080×1080, atau piksel bebas secara gratis.",
+        "h1": "Resize & pas foto instan",
+        "sub": "Ubah ukuran gambar ke pas foto 3×4, 4×6, 2×3, kotak Instagram, Full HD, atau ukuran piksel bebas.",
+        "default_tab": "image",
+        "default_img_sub": "resize",
+        "default_img_out": "jpg",
+        "default_doc_out": "docx",
+        "extra": """<h2>Ukuran Pas Foto Standar (300 DPI)</h2><ul><li><strong>3×4 cm:</strong> 354 × 472 piksel</li><li><strong>4×6 cm:</strong> 472 × 709 piksel</li><li><strong>2×3 cm:</strong> 236 × 354 piksel</li></ul>""",
+    },
+    "buat-qr": {
+        "title": "Buat QR Code Gratis Online (Download PNG & SVG) — zeConvert",
+        "description": "Buat QR Code instan untuk link website, WhatsApp, menu, atau teks langsung di browser dan unduh sebagai PNG atau SVG.",
+        "h1": "Buat QR Code gratis",
+        "sub": "Masukkan tautan atau teks apa saja, QR Code langsung muncul dan siap diunduh sebagai PNG atau vektor SVG.",
+        "default_tab": "image",
+        "default_img_sub": "qr",
+        "default_img_out": "png",
+        "default_doc_out": "docx",
+        "extra": """<h2>QR Code Permanen Tanpa Batas Scan</h2><p>QR Code dibuat langsung di browser tanpa tautan perantara sehingga aktif selamanya dan tidak pernah kedaluwarsa.</p>""",
+    },
+    "kompres-video": {
+        "title": "Kompres Video MP4 Online Gratis (Hemat Kuota / WhatsApp) — zeConvert",
+        "description": "Perkecil ukuran video MP4 agar mudah dikirim lewat WhatsApp dan Telegram dengan pilihan 480p, 720p, atau 1080p.",
+        "h1": "Kompres video jadi ringan",
+        "sub": "Perkecil ukuran file video agar lancar dikirim lewat WhatsApp, Telegram, atau email tanpa ribet.",
+        "default_tab": "media",
+        "default_media_sub": "compress",
+        "default_img_out": "png",
+        "default_doc_out": "docx",
+        "extra": """<h2>Tips Kompres Video untuk WhatsApp</h2><p>Pilih preset <strong>Hemat kuota / WhatsApp (480p)</strong> untuk memangkas ukuran video secara drastis sambil tetap menjaga suara dan gambar jelas di layar HP.</p>""",
+    },
     "gambar-ke-pdf": {
         "title": "Convert JPG, JPEG, PNG & Gambar ke PDF Online Gratis — zeConvert",
         "description": "Ubah satu atau banyak foto JPG, JPEG, PNG, WebP, BMP, GIF, TIFF, dan SVG menjadi satu file PDF A4 rapi secara gratis tanpa watermark.",
@@ -269,6 +324,11 @@ FOOTER_NAV = (
     '<a href="/gambar-ke-pdf">Gambar ke PDF</a>'
     '<a href="/kompres-dokumen">Kompres Dokumen</a>'
     '<a href="/gabungkan-pdf">Gabungkan PDF</a>'
+    '<a href="/pisah-pdf">Pisah PDF</a>'
+    '<a href="/kunci-pdf">Kunci PDF</a>'
+    '<a href="/resize-foto">Resize &amp; Pas Foto</a>'
+    '<a href="/buat-qr">Buat QR Code</a>'
+    '<a href="/kompres-video">Kompres Video</a>'
     '<a href="/tanda-tangan-pdf">Tanda Tangan PDF</a>'
     '<a href="/pdf-ke-word">PDF ke Word</a>'
     '<a href="/word-ke-pdf">Word ke PDF</a>'
@@ -297,7 +357,7 @@ STATIC_TEMPLATE = """<!doctype html>
 <meta name="google-site-verification" content="o4V1oDVHP1ENSbv76zl0R63IEom_5_UqDFhKH93oFA4">
 <meta name="google-adsense-account" content="ca-pub-6898176272342462">
 {ad_script}
-<link rel="stylesheet" href="/static/style.css?v=38"></head>
+<link rel="stylesheet" href="/static/style.css?v=39"></head>
 <body><div class="cv-root"><div class="cv-surface-wrap"><div class="cv-grid" aria-hidden="true"></div><div class="page"><header class="topbar"><a class="brand" href="/">{logo}<span>ze<b>Convert</b></span></a>{top_nav}</header>
 <main class="card prose">{body}</main><footer>{nav}<div class="footer-studio"><span>Dibuat oleh</span><img class="footer-studio-logo" src="/static/logo-zeproduction.png" alt="zeProduction — Excellence in Creative Production"></div><p>Gunakan hanya untuk berkas dan konten yang kamu miliki atau berhak kamu proses.</p></footer></div></div></div></body></html>"""
 
@@ -334,6 +394,8 @@ def render_home(slug: str, host: str | None = None) -> str | None:
         "DEFAULT_IMG_OUT": html.escape(meta.get("default_img_out", "png"), quote=True),
         "DEFAULT_DOC_OUT": html.escape(meta.get("default_doc_out", "docx"), quote=True),
         "DEFAULT_DOC_SUB": html.escape(meta.get("default_doc_sub", "convert"), quote=True),
+        "DEFAULT_IMG_SUB": html.escape(meta.get("default_img_sub", "convert"), quote=True),
+        "DEFAULT_MEDIA_SUB": html.escape(meta.get("default_media_sub", "link"), quote=True),
         "RADIO_MEDIA_ATTR": r_media,
         "RADIO_IMAGE_ATTR": r_image,
         "RADIO_DOC_ATTR": r_doc,
