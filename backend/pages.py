@@ -45,6 +45,18 @@ HOME_PAGES = {
 <h2>Mengapa Foto Tetap 100% Privat?</h2>
 <p>Seluruh proses pemisahan latar belakang berjalan langsung di browser perangkatmu menggunakan WebAssembly/WebGPU. Foto tidak pernah dikirim ke server pihak ketiga sehingga aman untuk pas foto, dokumen identitas, maupun foto produk toko online.</p>""",
     },
+    "gambar-ke-pdf": {
+        "title": "Convert JPG, JPEG, PNG & Gambar ke PDF Online Gratis — zeConvert",
+        "description": "Ubah satu atau banyak foto JPG, JPEG, PNG, WebP, BMP, GIF, TIFF, dan SVG menjadi satu file PDF A4 rapi secara gratis tanpa watermark.",
+        "h1": "Ubah gambar jadi PDF",
+        "sub": "Satukan foto JPG, JPEG, PNG, WebP, atau SVG menjadi satu dokumen PDF rapi. Bisa atur urutan halaman dan pilih ukuran A4 atau asli.",
+        "default_tab": "document",
+        "default_doc_sub": "img2pdf",
+        "default_img_out": "png",
+        "default_doc_out": "pdf",
+        "extra": """<h2>Cara Mengubah JPG / PNG ke PDF di zeConvert</h2>
+<ol><li>Pilih satu atau beberapa foto sekaligus (JPG, JPEG, PNG, WebP, BMP, TIFF, GIF, atau SVG).</li><li>Atur urutan halaman foto dengan tombol panah naik/turun sesuai kebutuhan.</li><li>Pilih ukuran halaman <strong>A4 rapi</strong> (otomatis potret atau lanskap) atau <strong>Sesuai ukuran asli</strong>, lalu klik <strong>Ubah ke PDF</strong>.</li></ol>""",
+    },
     "kompres-dokumen": {
         "title": "Kompres PDF, Word, Foto & Semua Dokumen Online Gratis — zeConvert",
         "description": "Perkecil ukuran file PDF, Word (.docx), PowerPoint (.pptx), Excel (.xlsx), foto JPG/PNG/WebP, dan dokumen lainnya secara gratis, cepat, tanpa watermark.",
@@ -254,6 +266,7 @@ FOOTER_NAV = (
     '<nav class="foot-nav" aria-label="Tautan situs">'
     '<a href="/">Beranda</a>'
     '<a href="/hapus-background">Hapus Background</a>'
+    '<a href="/gambar-ke-pdf">Gambar ke PDF</a>'
     '<a href="/kompres-dokumen">Kompres Dokumen</a>'
     '<a href="/gabungkan-pdf">Gabungkan PDF</a>'
     '<a href="/tanda-tangan-pdf">Tanda Tangan PDF</a>'
@@ -284,7 +297,7 @@ STATIC_TEMPLATE = """<!doctype html>
 <meta name="google-site-verification" content="o4V1oDVHP1ENSbv76zl0R63IEom_5_UqDFhKH93oFA4">
 <meta name="google-adsense-account" content="ca-pub-6898176272342462">
 {ad_script}
-<link rel="stylesheet" href="/static/style.css?v=37"></head>
+<link rel="stylesheet" href="/static/style.css?v=38"></head>
 <body><div class="cv-root"><div class="cv-surface-wrap"><div class="cv-grid" aria-hidden="true"></div><div class="page"><header class="topbar"><a class="brand" href="/">{logo}<span>ze<b>Convert</b></span></a>{top_nav}</header>
 <main class="card prose">{body}</main><footer>{nav}<div class="footer-studio"><span>Dibuat oleh</span><img class="footer-studio-logo" src="/static/logo-zeproduction.png" alt="zeProduction — Excellence in Creative Production"></div><p>Gunakan hanya untuk berkas dan konten yang kamu miliki atau berhak kamu proses.</p></footer></div></div></div></body></html>"""
 

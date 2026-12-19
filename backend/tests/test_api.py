@@ -893,3 +893,41 @@ def test_universal_file_compressor(client, tmp_path):
     page_res = client.get("/kompres-dokumen")
     assert page_res.status_code == 200
     assert 'data-default-doc-sub="compress"' in page_res.text
+
+
+def test_multi_images_to_pdf(client, tmp_path):
+    import fitz
+    from PIL import Image
+
+    jpg_path = tmp_path / "foto1.jpg"
+    png_path = tmp_path / "foto2.png"
+    webp_path = tmp_path / "foto3.webp"
+    Image.new("RGB", (600, 400), (220, 60, 60)).save(jpg_path, format="JPEG")
+    Image.new("RGBA", (400, 600), (60, 120, 220, 180)).save(png_path, format="PNG")
+    Image.new("RGB", (500, 500), (60, 180, 90)).save(webp_path, format="WEBP")
+
+    with jpg_path.open("rb") as f1, png_path.open("rb") as f2, webp_path.open("rb") as f3:
+        res = client.post(
+            "/api/pdf/from-images",
+            files=[
+                ("files", ("foto1.jpg", f1, "image/jpeg")),
+                ("files", ("foto2.png", f2, "image/png")),
+                ("files", ("foto3.webp", f3, "image/webp")),
+            ],
+            data={"page_size": "a4", "filename": "album-scan.pdf"},
+        )
+    assert res.status_code == 200, res.text
+    assert res.content.startswith(b"%PDF-")
+    assert res.headers.get("x-total-pages") == "3"
+    doc = fitz.open(stream=res.content, filetype="pdf")
+    try:
+        assert len(doc) == 3
+        # Page 1 is landscape (600x400), Page 2 is portrait (400x600)
+        assert doc[0].rect.width > doc[0].rect.height
+        assert doc[1].rect.height > doc[1].rect.width
+    finally:
+        doc.close()
+
+    page_res = client.get("/gambar-ke-pdf")
+    assert page_res.status_code == 200
+    assert 'data-default-doc-sub="img2pdf"' in page_res.text

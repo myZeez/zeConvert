@@ -11,8 +11,8 @@
   <meta name="google-site-verification" content="o4V1oDVHP1ENSbv76zl0R63IEom_5_UqDFhKH93oFA4">
   <meta name="google-adsense-account" content="ca-pub-6898176272342462">
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6898176272342462" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="/static/style.css?v=37">
-  <script src="/static/loader.js?v=6" defer></script><script src="/static/app.js?v=28" defer></script>
+  <link rel="stylesheet" href="/static/style.css?v=38">
+  <script src="/static/loader.js?v=6" defer></script><script src="/static/app.js?v=29" defer></script>
 </head>
 <body>
 <div class="cv-root is-mono" id="cv-root">
@@ -390,6 +390,10 @@
                       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                       <span>Konversi</span>
                     </button>
+                    <button type="button" class="submode-btn" id="doc-sub-img2pdf" data-doc-sub="img2pdf" aria-pressed="false">
+                      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+                      <span>Gambar ke PDF</span>
+                    </button>
                     <button type="button" class="submode-btn" id="doc-sub-compress" data-doc-sub="compress" aria-pressed="false">
                       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="m14 10 7-7"/><path d="m3 21 7-7"/></svg>
                       <span>Kompres File</span>
@@ -412,10 +416,10 @@
                     <span class="drop-icon-box" aria-hidden="true">
                       <svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/></svg>
                     </span>
-                    <strong id="doc-file-label">Pilih file PDF, Word (.docx), atau teks (.txt)</strong>
+                    <strong id="doc-file-label">Pilih file PDF, Word (.docx), teks, atau gambar</strong>
                     <span class="muted" id="doc-drop-hint">Opsi hasil akan menyesuaikan otomatis dengan file yang kamu pilih</span>
                     <span class="drop-pick-cta">Pilih dokumen</span>
-                    <input id="doc-file" type="file" accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain">
+                    <input id="doc-file" type="file" accept=".pdf,.docx,.txt,.md,.jpg,.jpeg,.png,.webp,.bmp,.gif,.tif,.tiff,.svg,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/*">
                   </label>
 
                   <div class="control-bar">
@@ -443,6 +447,43 @@
                     <div class="control-actions">
                       <button id="process-doc" class="button primary" type="button" disabled>
                         <span class="btn-text">Ubah ke DOCX</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Sub-pane 3A1: Gambar (JPG/PNG/dll) ke PDF -->
+                <div id="doc-img2pdf-pane" class="doc-pane hidden">
+                  <label id="img2pdf-drop-zone" class="drop-zone" for="img2pdf-files">
+                    <span class="drop-icon-box" aria-hidden="true">
+                      <svg class="icon" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+                    </span>
+                    <strong id="img2pdf-label">Pilih 1 atau banyak foto (JPG, JPEG, PNG, WebP, SVG, BMP, TIFF)</strong>
+                    <span class="muted">Semua foto akan disatukan menjadi 1 file PDF rapi sesuai urutan yang kamu atur</span>
+                    <span class="drop-pick-cta">Pilih foto / gambar</span>
+                    <input id="img2pdf-files" type="file" accept=".jpg,.jpeg,.png,.webp,.bmp,.gif,.tif,.tiff,.svg,image/*" multiple>
+                  </label>
+
+                  <ol id="img2pdf-list" class="merge-list hidden" aria-label="Urutan gambar ke PDF"></ol>
+
+                  <div class="control-bar">
+                    <div class="control-fields">
+                      <div class="field-group">
+                        <label for="img2pdf-size">Ukuran halaman</label>
+                        <select id="img2pdf-size">
+                          <option value="a4" selected>A4 rapi (otomatis potret/lanskap)</option>
+                          <option value="original">Sesuai ukuran asli gambar</option>
+                        </select>
+                      </div>
+                      <div class="field-group">
+                        <label for="img2pdf-filename">Nama file PDF</label>
+                        <input id="img2pdf-filename" class="text-input" type="text" value="gambar-ke-pdf.pdf" placeholder="gambar-ke-pdf.pdf">
+                      </div>
+                    </div>
+                    <div class="control-actions">
+                      <button id="img2pdf-clear" class="button ghost small-btn hidden" type="button">Hapus semua</button>
+                      <button id="process-img2pdf" class="button primary" type="button" disabled>
+                        <span class="btn-text">Ubah ke PDF</span>
                       </button>
                     </div>
                   </div>
@@ -789,6 +830,13 @@
           <span class="tool-tag">AI Browser</span>
           <h3>Hapus Background Foto</h3>
           <p>Hapus latar belakang foto jadi PNG transparan atau warna pas foto langsung di browser.</p>
+        </article>
+      </a>
+      <a class="tool-card-link" href="/gambar-ke-pdf">
+        <article class="tool-card">
+          <span class="tool-tag">PDF</span>
+          <h3>JPG / PNG ke PDF</h3>
+          <p>Ubah 1 atau banyak foto (JPG, JPEG, PNG, WebP, SVG) menjadi 1 dokumen PDF rapi.</p>
         </article>
       </a>
       <a class="tool-card-link" href="/kompres-dokumen">

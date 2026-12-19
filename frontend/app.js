@@ -610,6 +610,15 @@ const DOC_ALLOWED_TARGETS = {
   docx: ['pdf', 'txt'],
   txt: ['pdf', 'docx'],
   md: ['pdf', 'docx'],
+  jpg: ['pdf'],
+  jpeg: ['pdf'],
+  png: ['pdf'],
+  webp: ['pdf'],
+  bmp: ['pdf'],
+  gif: ['pdf'],
+  tiff: ['pdf'],
+  tif: ['pdf'],
+  svg: ['pdf'],
 };
 
 function updateDocButtonLabel() {
@@ -1339,6 +1348,7 @@ updateDocButtonLabel();
   const subBtns = Array.from(document.querySelectorAll('[data-doc-sub]'));
   const panes = {
     convert: $('#doc-convert-pane'),
+    img2pdf: $('#doc-img2pdf-pane'),
     compress: $('#doc-compress-pane'),
     merge: $('#doc-merge-pane'),
     sign: $('#doc-sign-pane'),
@@ -1359,6 +1369,122 @@ updateDocButtonLabel();
   subBtns.forEach((btn) => btn.addEventListener('click', () => setDocSub(btn.dataset.docSub)));
   const defaultSub = converterHub?.dataset.defaultDocSub;
   if (defaultSub && panes[defaultSub]) setDocSub(defaultSub);
+
+  /* --- 0A. Multi-Image (JPG/JPEG/PNG/WebP/SVG/etc) to PDF --- */
+  const i2pDrop = $('#img2pdf-drop-zone');
+  const i2pInput = $('#img2pdf-files');
+  const i2pList = $('#img2pdf-list');
+  const i2pLabel = $('#img2pdf-label');
+  const i2pSize = $('#img2pdf-size');
+  const i2pFilename = $('#img2pdf-filename');
+  const i2pClear = $('#img2pdf-clear');
+  const i2pBtn = $('#process-img2pdf');
+  const validImgExts = new Set(['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif', 'tif', 'tiff', 'svg']);
+  let i2pItems = [];
+
+  function clearI2pItems() {
+    i2pItems.forEach((it) => { if (it.url) URL.revokeObjectURL(it.url); });
+    i2pItems = [];
+  }
+
+  function renderI2pList() {
+    if (!i2pList || !i2pBtn) return;
+    i2pList.innerHTML = '';
+    i2pList.classList.toggle('hidden', i2pItems.length === 0);
+    i2pClear?.classList.toggle('hidden', i2pItems.length === 0);
+    i2pDrop?.classList.toggle('has-file', i2pItems.length > 0);
+    i2pBtn.disabled = i2pItems.length === 0;
+    if (i2pLabel) {
+      i2pLabel.textContent = i2pItems.length === 0
+        ? 'Pilih 1 atau banyak foto (JPG, JPEG, PNG, WebP, SVG, BMP, TIFF)'
+        : `${i2pItems.length} gambar siap dijadikan PDF (klik untuk tambah lagi)`;
+    }
+    i2pItems.forEach((item, idx) => {
+      const li = document.createElement('li');
+      li.className = 'merge-item';
+      const mb = (item.file.size / 1024 / 1024).toFixed(2);
+      li.innerHTML = `
+        <div class="merge-info">
+          <span class="merge-idx">${idx + 1}</span>
+          <img class="merge-thumb" src="${item.url}" alt="">
+          <span class="merge-name" title="${item.file.name.replace(/"/g, '&quot;')}">${item.file.name}</span>
+          <span class="merge-size">${mb} MB</span>
+        </div>
+        <div class="merge-actions">
+          <button type="button" class="merge-act-btn up" ${idx === 0 ? 'disabled' : ''} title="Naikkan halaman" aria-label="Naikkan">↑</button>
+          <button type="button" class="merge-act-btn down" ${idx === i2pItems.length - 1 ? 'disabled' : ''} title="Turunkan halaman" aria-label="Turunkan">↓</button>
+          <button type="button" class="merge-act-btn del" title="Hapus gambar" aria-label="Hapus">×</button>
+        </div>`;
+      li.querySelector('.up')?.addEventListener('click', () => {
+        if (idx > 0) { [i2pItems[idx - 1], i2pItems[idx]] = [i2pItems[idx], i2pItems[idx - 1]]; renderI2pList(); }
+      });
+      li.querySelector('.down')?.addEventListener('click', () => {
+        if (idx < i2pItems.length - 1) { [i2pItems[idx + 1], i2pItems[idx]] = [i2pItems[idx], i2pItems[idx + 1]]; renderI2pList(); }
+      });
+      li.querySelector('.del')?.addEventListener('click', () => {
+        const [removed] = i2pItems.splice(idx, 1);
+        if (removed?.url) URL.revokeObjectURL(removed.url);
+        renderI2pList();
+      });
+      i2pList.appendChild(li);
+    });
+  }
+
+  function addI2pFiles(fileList) {
+    const incoming = Array.from(fileList || []).filter((f) => {
+      const ext = (f.name.split('.').pop() || '').toLowerCase();
+      return validImgExts.has(ext);
+    });
+    if (!incoming.length) {
+      showStatus('Gunakan file gambar JPG, JPEG, PNG, WebP, BMP, GIF, TIFF, atau SVG.', 'error', 'Format tidak cocok');
+      return;
+    }
+    const room = Math.max(0, 50 - i2pItems.length);
+    incoming.slice(0, room).forEach((file) => {
+      i2pItems.push({ file, url: URL.createObjectURL(file) });
+    });
+    renderI2pList();
+  }
+
+  i2pInput?.addEventListener('change', () => { addI2pFiles(i2pInput.files); i2pInput.value = ''; });
+  ['dragenter', 'dragover'].forEach((ev) => i2pDrop?.addEventListener(ev, (e) => { e.preventDefault(); i2pDrop.classList.add('drag'); }));
+  ['dragleave', 'drop'].forEach((ev) => i2pDrop?.addEventListener(ev, (e) => {
+    e.preventDefault();
+    i2pDrop.classList.remove('drag');
+    if (ev === 'drop') addI2pFiles(e.dataTransfer?.files);
+  }));
+  i2pClear?.addEventListener('click', () => { clearI2pItems(); renderI2pList(); });
+
+  i2pBtn?.addEventListener('click', async () => {
+    if (!i2pItems.length) return;
+    i2pBtn.disabled = true;
+    setButtonLabel(i2pBtn, 'Membuat PDF…');
+    showStatus(`Mengubah ${i2pItems.length} gambar menjadi PDF…`, 'info', 'Memproses');
+    try {
+      const form = new FormData();
+      i2pItems.forEach((it) => form.append('files', it.file));
+      form.append('page_size', i2pSize?.value || 'a4');
+      form.append('filename', (i2pFilename?.value || 'gambar-ke-pdf.pdf').trim() || 'gambar-ke-pdf.pdf');
+      const response = await fetch('/api/pdf/from-images', { method: 'POST', body: form });
+      if (!response.ok) {
+        let msg = 'Gagal mengubah gambar menjadi PDF.';
+        try { const err = await response.json(); msg = errorText(err.detail, msg); } catch {}
+        throw new Error(msg);
+      }
+      const blob = await response.blob();
+      const outName = decodeURIComponent(response.headers.get('X-Output-Name') || 'gambar-ke-pdf.pdf');
+      const totalPages = response.headers.get('X-Total-Pages');
+      const url = URL.createObjectURL(blob);
+      triggerBrowserDownload(url, outName);
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+      showStatus(`Berhasil membuat PDF (${totalPages || i2pItems.length} halaman) → ${outName}`, 'success', 'Selesai');
+    } catch (error) {
+      showStatus(error.message || 'Gagal mengubah gambar menjadi PDF.', 'error', 'Gagal');
+    } finally {
+      i2pBtn.disabled = i2pItems.length === 0;
+      setButtonLabel(i2pBtn, 'Ubah ke PDF');
+    }
+  });
 
   /* --- 0. Compress Any Document / Image --- */
   const cmpDrop = $('#compress-drop-zone');

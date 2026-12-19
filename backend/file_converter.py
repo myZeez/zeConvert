@@ -810,3 +810,73 @@ def compress_file_sync(input_path: Path, original_name: str, output_base: Path, 
     with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zout:
         zout.write(input_path, arcname=arc_name)
     return out, "zip"
+
+
+def images_to_pdf_sync(input_paths: list[Path], output_path: Path, page_size: str = "a4") -> int:
+    """Combine 1..50 images (JPG/PNG/WebP/BMP/GIF/TIFF/SVG) into a multi-page PDF."""
+    import fitz
+    from PIL import Image, ImageOps
+
+    if not input_paths:
+        raise RuntimeError("Pilih minimal 1 gambar untuk diubah menjadi PDF.")
+    if len(input_paths) > 50:
+        raise RuntimeError("Maksimal 50 gambar dapat digabungkan menjadi PDF sekaligus.")
+
+    pdf = fitz.open()
+    try:
+        for idx, path in enumerate(input_paths, start=1):
+            ext = path.suffix.lower()
+            try:
+                if ext == ".svg":
+                    raw_svg = _sanitize_svg(path.read_bytes())
+                    svg_doc = fitz.open(stream=raw_svg, filetype="svg")
+                    try:
+                        pix = svg_doc[0].get_pixmap(matrix=fitz.Matrix(2.0, 2.0), alpha=True)
+                        pil_img = Image.frombytes("RGBA", (pix.width, pix.height), pix.samples)
+                    finally:
+                        svg_doc.close()
+                else:
+                    pil_img = Image.open(path)
+                    pil_img = ImageOps.exif_transpose(pil_img)
+            except Exception as exc:
+                raise RuntimeError(f"Gambar ke-{idx} tidak dapat dibaca atau rusak.") from exc
+
+            if pil_img.mode in {"RGBA", "LA"} or (pil_img.mode == "P" and "transparency" in pil_img.info):
+                rgba = pil_img.convert("RGBA")
+                bg = Image.new("RGB", rgba.size, (255, 255, 255))
+                bg.paste(rgba, mask=rgba.split()[-1])
+                rgb = bg
+            else:
+                rgb = pil_img.convert("RGB")
+
+            iw, ih = rgb.size
+            if max(iw, ih) > 2400:
+                rgb.thumbnail((2400, 2400), Image.Resampling.LANCZOS)
+                iw, ih = rgb.size
+
+            buf = io.BytesIO()
+            rgb.save(buf, format="JPEG", quality=88, optimize=True)
+            img_bytes = buf.getvalue()
+
+            if page_size == "original":
+                # 72 pt per inch, cap around reasonable PDF dimensions while keeping aspect ratio
+                scale = 72.0 / 96.0
+                pw, ph = max(72.0, iw * scale), max(72.0, ih * scale)
+                page = pdf.new_page(width=pw, height=ph)
+                page.insert_image(fitz.Rect(0, 0, pw, ph), stream=img_bytes)
+            else:
+                # A4 auto-oriented (portrait or landscape) with 28pt clean margin
+                pw, ph = (841.89, 595.28) if iw > ih else (595.28, 841.89)
+                margin = 28.0
+                avail_w, avail_h = pw - 2 * margin, ph - 2 * margin
+                ratio = min(avail_w / max(iw, 1), avail_h / max(ih, 1))
+                dw, dh = iw * ratio, ih * ratio
+                x0 = (pw - dw) / 2.0
+                y0 = (ph - dh) / 2.0
+                page = pdf.new_page(width=pw, height=ph)
+                page.insert_image(fitz.Rect(x0, y0, x0 + dw, y0 + dh), stream=img_bytes)
+
+        pdf.save(str(output_path), deflate=True, garbage=3)
+        return len(pdf)
+    finally:
+        pdf.close()

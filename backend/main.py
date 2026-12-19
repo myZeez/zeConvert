@@ -1160,6 +1160,86 @@ async def compress_file_endpoint(
     return StreamingResponse(iter_compressed(), media_type=media_type, headers=headers)
 
 
+@app.post("/api/pdf/from-images")
+async def images_to_pdf_endpoint(
+    files: list[UploadFile] = File(...),
+    page_size: str = Form("a4"),
+    filename: str = Form("gambar-ke-pdf.pdf"),
+):
+    """Convert 1..50 uploaded images (JPG/JPEG/PNG/WebP/BMP/GIF/TIFF/SVG) into a single PDF."""
+    from .file_converter import IMAGE_INPUT_EXTS, clean_stem, images_to_pdf_sync
+
+    if not files:
+        raise HTTPException(400, "Pilih minimal 1 gambar untuk diubah ke PDF.")
+    if len(files) > 50:
+        raise HTTPException(400, "Maksimal 50 gambar dapat digabungkan ke PDF sekaligus.")
+
+    safe_size = page_size if page_size in {"a4", "original"} else "a4"
+    req_id = uuid.uuid4().hex
+    temp_inputs: list[Path] = []
+    output_path = OUTPUT_DIR / f"{req_id}_img2pdf.pdf"
+    total_bytes = 0
+    max_total = 100 * 1024 * 1024
+
+    try:
+        for idx, upload in enumerate(files):
+            ext = Path(upload.filename or "").suffix.lower()
+            if ext not in IMAGE_INPUT_EXTS:
+                raise HTTPException(400, f"File '{upload.filename or idx + 1}' bukan format gambar yang didukung (JPG, PNG, WebP, SVG, BMP, GIF, TIFF).")
+            dest = UPLOAD_DIR / f"{req_id}_img_{idx}{ext}"
+            temp_inputs.append(dest)
+            file_bytes = 0
+            try:
+                with dest.open("wb") as out:
+                    while chunk := await upload.read(256 * 1024):
+                        file_bytes += len(chunk)
+                        total_bytes += len(chunk)
+                        if total_bytes > max_total:
+                            raise HTTPException(413, "Total ukuran seluruh gambar maksimal 100 MB.")
+                        out.write(chunk)
+            finally:
+                await upload.close()
+            if file_bytes == 0:
+                raise HTTPException(400, f"Gambar '{upload.filename or idx + 1}' kosong.")
+
+        total_pages = await asyncio.to_thread(images_to_pdf_sync, temp_inputs, output_path, safe_size)
+    except HTTPException:
+        output_path.unlink(missing_ok=True)
+        raise
+    except RuntimeError as error:
+        output_path.unlink(missing_ok=True)
+        raise HTTPException(422, str(error))
+    except Exception:
+        output_path.unlink(missing_ok=True)
+        raise HTTPException(500, "Gagal mengubah gambar menjadi PDF.")
+    finally:
+        for p in temp_inputs:
+            p.unlink(missing_ok=True)
+
+    output_name = f"{clean_stem(filename or 'gambar-ke-pdf')}.pdf"
+    output_size = output_path.stat().st_size
+    headers = {
+        "Content-Disposition": _content_disposition(output_name),
+        "Content-Length": str(output_size),
+        "X-Output-Name": quote(output_name),
+        "X-Output-Size": str(output_size),
+        "X-Output-Kind": "pdf",
+        "X-Total-Pages": str(total_pages),
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+    }
+
+    async def iter_pdf():
+        try:
+            with output_path.open("rb") as src:
+                while chunk := src.read(256 * 1024):
+                    yield chunk
+        finally:
+            output_path.unlink(missing_ok=True)
+
+    return StreamingResponse(iter_pdf(), media_type="application/pdf", headers=headers)
+
+
 @app.post("/api/jobs/download", status_code=202)
 @app.post("/api/jobs/convert", status_code=202)
 @app.post("/api/jobs/url", status_code=202, include_in_schema=False)
